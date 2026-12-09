@@ -1,0 +1,66 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_mobile/auth/sign_in_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+Future<void> pumpScreen(WidgetTester tester, FakeAuthService service) {
+  return tester.pumpWidget(MaterialApp(home: SignInScreen(authService: service)));
+}
+
+void main() {
+  testWidgets('empty form shows validation errors and does not sign in', (tester) async {
+    final service = FakeAuthService();
+    await pumpScreen(tester, service);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pump();
+
+    expect(find.text('Enter your email'), findsOneWidget);
+    expect(find.text('Enter your password'), findsOneWidget);
+    expect(service.signInCalls, 0);
+  });
+
+  testWidgets('email without @ is rejected', (tester) async {
+    final service = FakeAuthService();
+    await pumpScreen(tester, service);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'not-an-email');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pump();
+
+    expect(find.text('Enter a valid email'), findsOneWidget);
+    expect(service.signInCalls, 0);
+  });
+
+  testWidgets('valid form calls signIn with trimmed email and the password', (tester) async {
+    final service = FakeAuthService();
+    await pumpScreen(tester, service);
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email'), '  member@example.test  ');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(service.signInCalls, 1);
+    expect(service.lastEmail, 'member@example.test');
+    expect(service.lastPassword, 'secret');
+  });
+
+  testWidgets('failed sign-in shows a generic message', (tester) async {
+    final service = FakeAuthService(signInError: Exception('invalid login'));
+    await pumpScreen(tester, service);
+
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email'), 'member@example.test');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'wrong');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign-in failed. Check your email and password.'), findsOneWidget);
+    // The raw error must not leak to the screen.
+    expect(find.textContaining('invalid login'), findsNothing);
+  });
+}

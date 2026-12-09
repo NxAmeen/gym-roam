@@ -1,0 +1,54 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_mobile/main.dart';
+
+import 'fakes.dart';
+
+void main() {
+  testWidgets('shows the sign-in screen when signed out', (tester) async {
+    final controller = StreamController<bool>();
+    addTearDown(controller.close);
+
+    await tester.pumpWidget(GymApp(
+      authService: FakeAuthService(),
+      authChanges: controller.stream,
+      initiallySignedIn: false,
+    ));
+
+    expect(find.text('Sign in'), findsWidgets);
+    expect(find.text('Home'), findsNothing);
+  });
+
+  testWidgets('switches to the home screen after sign-in', (tester) async {
+    final controller = StreamController<bool>();
+    addTearDown(controller.close);
+
+    await tester.pumpWidget(GymApp(
+      authService: FakeAuthService(profile: {'full_name': 'Member A'}),
+      authChanges: controller.stream,
+      initiallySignedIn: false,
+    ));
+
+    controller.add(true);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Welcome, Member A'), findsOneWidget);
+  });
+
+  testWidgets('starts on the home screen when already signed in', (tester) async {
+    final controller = StreamController<bool>();
+    addTearDown(controller.close);
+
+    await tester.pumpWidget(GymApp(
+      authService: FakeAuthService(profile: null),
+      authChanges: controller.stream,
+      initiallySignedIn: true,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('No profile yet.'), findsOneWidget);
+  });
+}
