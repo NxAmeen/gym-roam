@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_service.dart';
+import '../gyms/gym_service.dart';
+import '../gyms/gyms_screen.dart';
 import '../profile/profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.authService});
+  const HomeScreen({super.key, required this.authService, required this.gymService});
 
   final AuthService authService;
+  final GymService gymService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -66,6 +69,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 OutlinedButton(
                   onPressed: _editProfile,
                   child: const Text('Edit profile'),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => GymsScreen(gymService: widget.gymService),
+                    ),
+                  ),
+                  child: const Text('Find gyms'),
                 ),
               ],
             );
