@@ -3,6 +3,7 @@ import 'package:gym_mobile/home/home_screen.dart';
 import 'package:gym_mobile/profile/profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_checkin.dart';
 import 'fakes.dart';
 
 Future<void> pumpProfile(WidgetTester tester, FakeAuthService service) async {
@@ -77,7 +78,7 @@ void main() {
 
   testWidgets('home screen shows the new name after editing', (tester) async {
     final service = FakeAuthService(profile: {'full_name': 'Member A'});
-    await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService())));
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService(), checkInService: FakeCheckInService())));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Edit profile'));
