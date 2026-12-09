@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 import 'checkin_service.dart';
 
@@ -88,7 +89,9 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Check in')),
-      body: Center(child: Padding(padding: const EdgeInsets.all(24), child: _body(context))),
+      body: Center(
+        child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: _body(context)),
+      ),
     );
   }
 
@@ -123,6 +126,16 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text('Show this to the gym staff'),
+        const SizedBox(height: 16),
+        // White behind the code in any theme, so cameras can read it.
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.all(16),
+          child: SizedBox.square(
+            dimension: 220,
+            child: PrettyQrView.data(key: ValueKey('qr-$code'), data: code),
+          ),
+        ),
         const SizedBox(height: 16),
         Text(
           '${code.substring(0, 4)} ${code.substring(4)}',

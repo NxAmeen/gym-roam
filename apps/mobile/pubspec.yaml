@@ -36,6 +36,8 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.18.4
+  mobile_scanner: 7.5.0
+  pretty_qr_code: 3.6.0
 
 dev_dependencies:
   flutter_test:

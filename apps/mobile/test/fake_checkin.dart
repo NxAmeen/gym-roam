@@ -18,6 +18,7 @@ class FakeCheckInService implements CheckInService {
   int redeemCalls = 0;
   String? lastCode;
   String? lastLocationId;
+  VerificationMethod? lastMethod;
 
   @override
   Future<IssuedCode> issueCode() async {
@@ -27,8 +28,13 @@ class FakeCheckInService implements CheckInService {
   }
 
   @override
-  Future<RedeemResult> redeem({required String code, required String locationId}) async {
+  Future<RedeemResult> redeem({
+    required String code,
+    required String locationId,
+    required VerificationMethod method,
+  }) async {
     redeemCalls++;
+    lastMethod = method;
     lastCode = code;
     lastLocationId = locationId;
     if (redeemError != null) throw redeemError!;
