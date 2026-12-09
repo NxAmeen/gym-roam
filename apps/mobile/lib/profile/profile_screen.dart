@@ -1,0 +1,134 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../auth/auth_service.dart';
+
+/// The seven Emirates. Must match the check constraint on members.
+const emirates = [
+  'Abu Dhabi',
+  'Dubai',
+  'Sharjah',
+  'Ajman',
+  'Umm Al Quwain',
+  'Ras Al Khaimah',
+  'Fujairah',
+];
+
+/// Lets a member edit their own name and Emirate. Both are optional.
+/// Pops with true after a successful save.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.authService});
+
+  final AuthService authService;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _nameController = TextEditingController();
+  String? _emirate;
+  bool _loading = true;
+  bool _loadFailed = false;
+  bool _saving = false;
+  String? _saveError;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final profile = await widget.authService.loadOwnProfile();
+      if (!mounted) return;
+      final emirate = profile?['emirate_of_residence'] as String?;
+      setState(() {
+        _nameController.text = (profile?['full_name'] as String?) ?? '';
+        _emirate = emirates.contains(emirate) ? emirate : null;
+        _loading = false;
+      });
+    } catch (_) {
+      // Without the current values, saving could overwrite them with blanks.
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    final name = _nameController.text.trim();
+    try {
+      await widget.authService.updateOwnProfile(
+        fullName: name.isEmpty ? null : name,
+        emirate: _emirate,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = 'Could not save. Try again.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit profile')),
+      body: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loadFailed) {
+      return const Center(child: Text('Could not load your profile.'));
+    }
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        TextFormField(
+          controller: _nameController,
+          maxLength: 100,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const [AutofillHints.name],
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(
+          initialValue: _emirate,
+          decoration: const InputDecoration(labelText: 'Emirate'),
+          items: [
+            for (final emirate in emirates)
+              DropdownMenuItem(value: emirate, child: Text(emirate)),
+          ],
+          onChanged: (value) => _emirate = value,
+        ),
+        const SizedBox(height: 24),
+        if (_saveError != null) ...[
+          Text(_saveError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          const SizedBox(height: 16),
+        ],
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
