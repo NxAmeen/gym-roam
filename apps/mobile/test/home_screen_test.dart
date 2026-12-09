@@ -2,10 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_mobile/home/home_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_checkin.dart';
 import 'fakes.dart';
 
 Future<void> pumpScreen(WidgetTester tester, FakeAuthService service) async {
-  await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService())));
+  await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService(), checkInService: FakeCheckInService())));
   await tester.pumpAndSettle();
 }
 

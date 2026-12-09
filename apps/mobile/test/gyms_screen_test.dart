@@ -4,6 +4,7 @@ import 'package:gym_mobile/gyms/gyms_screen.dart';
 import 'package:gym_mobile/home/home_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_checkin.dart';
 import 'fakes.dart';
 
 const marina = Gym(name: 'Sample Marina', emirate: 'Dubai', address: '1 Example Street');
@@ -69,6 +70,7 @@ void main() {
       home: HomeScreen(
         authService: FakeAuthService(profile: {'full_name': 'Member A'}),
         gymService: FakeGymService(gyms: [marina]),
+        checkInService: FakeCheckInService(),
       ),
     ));
     await tester.pumpAndSettle();
