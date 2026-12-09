@@ -1,0 +1,11 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+build/
+.dart_tool/
+.idea/
+.vscode/
+*.log
+supabase/.temp/
+supabase/.branches/
