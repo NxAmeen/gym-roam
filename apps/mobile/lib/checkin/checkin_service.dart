@@ -29,11 +29,25 @@ class StaffLocation {
 
 class NoActiveSubscription implements Exception {}
 
+/// How the staff member received the code. Recorded with each visit.
+enum VerificationMethod {
+  qr('qr'),
+  shortCode('short_code');
+
+  const VerificationMethod(this.wireName);
+
+  final String wireName;
+}
+
 abstract class CheckInService {
   /// A new single-use code. Throws [NoActiveSubscription].
   Future<IssuedCode> issueCode();
 
-  Future<RedeemResult> redeem({required String code, required String locationId});
+  Future<RedeemResult> redeem({
+    required String code,
+    required String locationId,
+    required VerificationMethod method,
+  });
 
   /// Empty for members who are not gym staff.
   Future<List<StaffLocation>> staffLocations();
@@ -60,11 +74,15 @@ class SupabaseCheckInService implements CheckInService {
   }
 
   @override
-  Future<RedeemResult> redeem({required String code, required String locationId}) async {
+  Future<RedeemResult> redeem({
+    required String code,
+    required String locationId,
+    required VerificationMethod method,
+  }) async {
     final rows = await _client.rpc('redeem_access_token', params: {
       'p_code': code,
       'p_location': locationId,
-      'p_method': 'short_code',
+      'p_method': method.wireName,
     }) as List<dynamic>;
     final row = rows.first as Map<String, dynamic>;
     return RedeemResult(row['result'] as String, memberName: row['member_name'] as String?);

@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'checkin_service.dart';
+import 'qr_scan_screen.dart';
+
+/// The shape of a check-in code. Other QR codes are not sent to the server, so
+/// they cannot use up the wrong-code limit.
+final _codePattern = RegExp(r'^[A-HJKMNP-Z2-9]{8}$');
 
 const _refusals = {
   'invalid_code': 'Code not recognised.',
@@ -15,11 +20,18 @@ const _refusals = {
 
 /// Where gym staff type a member's code to admit them.
 class StaffCheckInScreen extends StatefulWidget {
-  const StaffCheckInScreen({super.key, required this.checkInService, required this.locations})
-      : assert(locations.length > 0);
+  const StaffCheckInScreen({
+    super.key,
+    required this.checkInService,
+    required this.locations,
+    this.scanCode = scanQrCode,
+  }) : assert(locations.length > 0);
 
   final CheckInService checkInService;
   final List<StaffLocation> locations;
+
+  /// Reads a QR code with the camera. Replaced in tests.
+  final Future<String?> Function(BuildContext context) scanCode;
 
   @override
   State<StaffCheckInScreen> createState() => _StaffCheckInScreenState();
@@ -40,7 +52,25 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
 
   Future<void> _submit() async {
     final code = _codeController.text.trim();
-    if (code.isEmpty || _busy) return;
+    if (code.isEmpty) return;
+    await _redeem(code, VerificationMethod.shortCode);
+  }
+
+  Future<void> _scan() async {
+    final scanned = await widget.scanCode(context);
+    if (scanned == null || !mounted) return;
+    if (!_codePattern.hasMatch(scanned)) {
+      setState(() {
+        _admitted = false;
+        _message = 'That is not a check-in code.';
+      });
+      return;
+    }
+    await _redeem(scanned, VerificationMethod.qr);
+  }
+
+  Future<void> _redeem(String code, VerificationMethod method) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _message = null;
@@ -50,7 +80,11 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     var admitted = false;
     String message;
     try {
-      final answer = await widget.checkInService.redeem(code: code, locationId: _locationId);
+      final answer = await widget.checkInService.redeem(
+        code: code,
+        locationId: _locationId,
+        method: method,
+      );
       // Only the server's explicit "admitted" lets anyone in.
       admitted = answer.result == 'admitted';
       message = admitted
@@ -89,6 +123,11 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
               ],
               onChanged: (value) => _locationId = value ?? _locationId,
             ),
+          const SizedBox(height: 16),
+          FilledButton.tonal(
+            onPressed: _busy ? null : _scan,
+            child: const Text('Scan QR'),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _codeController,
