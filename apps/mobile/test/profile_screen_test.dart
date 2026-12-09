@@ -1,0 +1,91 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_mobile/home/home_screen.dart';
+import 'package:gym_mobile/profile/profile_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+Future<void> pumpProfile(WidgetTester tester, FakeAuthService service) async {
+  await tester.pumpWidget(MaterialApp(home: ProfileScreen(authService: service)));
+  await tester.pumpAndSettle();
+}
+
+Finder get nameField => find.widgetWithText(TextFormField, 'Name');
+Finder get saveButton => find.widgetWithText(FilledButton, 'Save');
+
+void main() {
+  testWidgets('shows the saved name and Emirate', (tester) async {
+    await pumpProfile(
+      tester,
+      FakeAuthService(profile: {'full_name': 'Member A', 'emirate_of_residence': 'Dubai'}),
+    );
+
+    expect(find.text('Member A'), findsOneWidget);
+    expect(find.text('Dubai'), findsOneWidget);
+  });
+
+  testWidgets('saves the trimmed name and chosen Emirate', (tester) async {
+    final service = FakeAuthService(profile: {'full_name': null});
+    await pumpProfile(tester, service);
+
+    await tester.enterText(nameField, '  Member B  ');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sharjah').last);
+    await tester.pumpAndSettle();
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(service.updateCalls, 1);
+    expect(service.lastFullName, 'Member B');
+    expect(service.lastEmirate, 'Sharjah');
+  });
+
+  testWidgets('saves empty fields as null, because both are optional', (tester) async {
+    final service = FakeAuthService(profile: {'full_name': 'Old Name'});
+    await pumpProfile(tester, service);
+
+    await tester.enterText(nameField, '   ');
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(service.updateCalls, 1);
+    expect(service.lastFullName, isNull);
+    expect(service.lastEmirate, isNull);
+  });
+
+  testWidgets('shows a generic message when saving fails', (tester) async {
+    final service = FakeAuthService(
+      profile: {'full_name': 'Member A'},
+      updateError: Exception('boom'),
+    );
+    await pumpProfile(tester, service);
+
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not save. Try again.'), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+  });
+
+  testWidgets('does not offer to save when loading fails', (tester) async {
+    await pumpProfile(tester, FakeAuthService(profileError: Exception('boom')));
+
+    expect(find.text('Could not load your profile.'), findsOneWidget);
+    expect(saveButton, findsNothing);
+  });
+
+  testWidgets('home screen shows the new name after editing', (tester) async {
+    final service = FakeAuthService(profile: {'full_name': 'Member A'});
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(nameField, 'Member Z');
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome, Member Z'), findsOneWidget);
+  });
+}
