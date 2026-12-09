@@ -5,14 +5,16 @@ begin;
 
 select plan(8);
 
--- Two synthetic auth users, each with a member row. Inserted as the owner role.
+-- Two synthetic auth users. The sign-up trigger creates their member rows.
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'member-a@example.test'),
   ('22222222-2222-2222-2222-222222222222', 'member-b@example.test');
 
-insert into public.members (id, full_name, email) values
-  ('11111111-1111-1111-1111-111111111111', 'Member A', 'member-a@example.test'),
-  ('22222222-2222-2222-2222-222222222222', 'Member B', 'member-b@example.test');
+-- Set names as the owner role, for the checks below.
+update public.members set full_name = 'Member A'
+  where id = '11111111-1111-1111-1111-111111111111';
+update public.members set full_name = 'Member B'
+  where id = '22222222-2222-2222-2222-222222222222';
 
 -- 1. Anonymous users have no read grant, so reading member rows is denied.
 set local role anon;
