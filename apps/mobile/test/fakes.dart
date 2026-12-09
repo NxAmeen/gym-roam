@@ -1,4 +1,24 @@
 import 'package:gym_mobile/auth/auth_service.dart';
+import 'package:gym_mobile/gyms/gym_service.dart';
+
+/// A fake gym list for widget tests.
+class FakeGymService implements GymService {
+  FakeGymService({this.gyms = const [], this.error});
+
+  final List<Gym> gyms;
+  Object? error;
+  String? lastEmirate;
+
+  @override
+  Future<List<Gym>> loadGyms({String? emirate}) async {
+    lastEmirate = emirate;
+    if (error != null) throw error!;
+    return [
+      for (final gym in gyms)
+        if (emirate == null || gym.emirate == emirate) gym,
+    ];
+  }
+}
 
 /// A fake backend for widget tests. It never touches the network.
 class FakeAuthService implements AuthService {

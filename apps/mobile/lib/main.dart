@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth/auth_service.dart';
 import 'auth/sign_in_screen.dart';
 import 'config.dart';
+import 'gyms/gym_service.dart';
 import 'home/home_screen.dart';
 
 Future<void> main() async {
@@ -21,6 +22,7 @@ Future<void> main() async {
   final client = Supabase.instance.client;
   runApp(GymApp(
     authService: SupabaseAuthService(client),
+    gymService: SupabaseGymService(client),
     authChanges: client.auth.onAuthStateChange.map((state) => state.session != null),
     initiallySignedIn: client.auth.currentSession != null,
   ));
@@ -32,11 +34,13 @@ class GymApp extends StatelessWidget {
   const GymApp({
     super.key,
     required this.authService,
+    required this.gymService,
     required this.authChanges,
     required this.initiallySignedIn,
   });
 
   final AuthService authService;
+  final GymService gymService;
   final Stream<bool> authChanges;
   final bool initiallySignedIn;
 
@@ -51,7 +55,7 @@ class GymApp extends StatelessWidget {
         builder: (context, snapshot) {
           final signedIn = snapshot.data ?? false;
           return signedIn
-              ? HomeScreen(authService: authService)
+              ? HomeScreen(authService: authService, gymService: gymService)
               : SignInScreen(authService: authService);
         },
       ),

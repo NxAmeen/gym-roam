@@ -1,17 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_service.dart';
-
-/// The seven Emirates. Must match the check constraint on members.
-const emirates = [
-  'Abu Dhabi',
-  'Dubai',
-  'Sharjah',
-  'Ajman',
-  'Umm Al Quwain',
-  'Ras Al Khaimah',
-  'Fujairah',
-];
+import '../emirates.dart';
 
 /// Lets a member edit their own name and Emirate. Both are optional.
 /// Pops with true after a successful save.

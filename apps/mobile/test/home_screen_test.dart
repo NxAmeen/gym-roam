@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'fakes.dart';
 
 Future<void> pumpScreen(WidgetTester tester, FakeAuthService service) async {
-  await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service)));
+  await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService())));
   await tester.pumpAndSettle();
 }
 
