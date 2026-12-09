@@ -1,0 +1,47 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_mobile/home/home_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+Future<void> pumpScreen(WidgetTester tester, FakeAuthService service) async {
+  await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service)));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('shows a welcome message with the member name', (tester) async {
+    await pumpScreen(tester, FakeAuthService(profile: {'full_name': 'Member A'}));
+
+    expect(find.text('Welcome, Member A'), findsOneWidget);
+  });
+
+  testWidgets('shows a plain welcome when the name is empty', (tester) async {
+    await pumpScreen(tester, FakeAuthService(profile: {'full_name': '  '}));
+
+    expect(find.text('Welcome'), findsOneWidget);
+  });
+
+  testWidgets('shows "No profile yet." when the member has no row', (tester) async {
+    await pumpScreen(tester, FakeAuthService(profile: null));
+
+    expect(find.text('No profile yet.'), findsOneWidget);
+  });
+
+  testWidgets('shows an error message when loading fails', (tester) async {
+    await pumpScreen(tester, FakeAuthService(profileError: Exception('boom')));
+
+    expect(find.text('Could not load your profile.'), findsOneWidget);
+    expect(find.textContaining('boom'), findsNothing);
+  });
+
+  testWidgets('sign out button calls signOut', (tester) async {
+    final service = FakeAuthService(profile: {'full_name': 'Member A'});
+    await pumpScreen(tester, service);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pump();
+
+    expect(service.signOutCalls, 1);
+  });
+}

@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'auth/auth_service.dart';
+import 'auth/sign_in_screen.dart';
+import 'config.dart';
+import 'home/home_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (!AppConfig.isConfigured) {
+    runApp(const MissingConfigApp());
+    return;
+  }
+
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabasePublishableKey,
+  );
+  final client = Supabase.instance.client;
+  runApp(GymApp(
+    authService: SupabaseAuthService(client),
+    authChanges: client.auth.onAuthStateChange.map((state) => state.session != null),
+    initiallySignedIn: client.auth.currentSession != null,
+  ));
+}
+
+/// Root of the app. Shows the sign-in screen or the home screen,
+/// following the signed-in state.
+class GymApp extends StatelessWidget {
+  const GymApp({
+    super.key,
+    required this.authService,
+    required this.authChanges,
+    required this.initiallySignedIn,
+  });
+
+  final AuthService authService;
+  final Stream<bool> authChanges;
+  final bool initiallySignedIn;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Gym Platform',
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      home: StreamBuilder<bool>(
+        stream: authChanges,
+        initialData: initiallySignedIn,
+        builder: (context, snapshot) {
+          final signedIn = snapshot.data ?? false;
+          return signedIn
+              ? HomeScreen(authService: authService)
+              : SignInScreen(authService: authService);
+        },
+      ),
+    );
+  }
+}
+
+/// Shown when the app was built without the Supabase settings.
+class MissingConfigApp extends StatelessWidget {
+  const MissingConfigApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'App is not configured. Build with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

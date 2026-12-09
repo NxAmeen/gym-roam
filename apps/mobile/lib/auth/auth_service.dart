@@ -1,0 +1,38 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// What the screens need from the backend. Screens depend on this interface,
+/// so tests can replace it with a fake and never touch the network.
+abstract class AuthService {
+  Future<void> signIn({required String email, required String password});
+
+  Future<void> signOut();
+
+  /// The signed-in member's own profile row, or null if none exists yet.
+  /// Row-level security limits the query to that member's row.
+  Future<Map<String, dynamic>?> loadOwnProfile();
+}
+
+class SupabaseAuthService implements AuthService {
+  SupabaseAuthService(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<void> signIn({required String email, required String password}) async {
+    await _client.auth.signInWithPassword(email: email, password: password);
+  }
+
+  @override
+  Future<void> signOut() => _client.auth.signOut();
+
+  @override
+  Future<Map<String, dynamic>?> loadOwnProfile() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    return _client
+        .from('members')
+        .select('full_name, email, emirate_of_residence')
+        .eq('id', user.id)
+        .maybeSingle();
+  }
+}
