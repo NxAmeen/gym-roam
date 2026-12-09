@@ -10,6 +10,9 @@ abstract class AuthService {
   /// The signed-in member's own profile row, or null if none exists yet.
   /// Row-level security limits the query to that member's row.
   Future<Map<String, dynamic>?> loadOwnProfile();
+
+  /// Saves the signed-in member's own name and Emirate. Null clears a field.
+  Future<void> updateOwnProfile({required String? fullName, required String? emirate});
 }
 
 class SupabaseAuthService implements AuthService {
@@ -34,5 +37,18 @@ class SupabaseAuthService implements AuthService {
         .select('full_name, email, emirate_of_residence')
         .eq('id', user.id)
         .maybeSingle();
+  }
+
+  @override
+  Future<void> updateOwnProfile({required String? fullName, required String? emirate}) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+    // select().single() makes the call fail if no row was updated.
+    await _client
+        .from('members')
+        .update({'full_name': fullName, 'emirate_of_residence': emirate})
+        .eq('id', user.id)
+        .select('id')
+        .single();
   }
 }
