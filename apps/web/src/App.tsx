@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 
 import type { AdminApi, Details, Location, Partner } from './api';
+import { Field } from './Field';
+import { Workouts } from './Workouts';
 
 const emirates = [
   'Abu Dhabi',
@@ -46,8 +48,29 @@ export function App({ api }: { api: AdminApi }) {
           Sign out
         </button>
       </header>
-      {access === 'admin' ? <Gyms api={api} /> : <p>This account is not an administrator.</p>}
+      {access === 'admin' ? <Sections api={api} /> : <p>This account is not an administrator.</p>}
     </main>
+  );
+}
+
+function Sections({ api }: { api: AdminApi }) {
+  const [section, setSection] = useState<'Gyms' | 'Workouts'>('Gyms');
+  return (
+    <>
+      <nav>
+        {(['Gyms', 'Workouts'] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-current={section === name ? 'page' : undefined}
+            onClick={() => setSection(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </nav>
+      {section === 'Gyms' ? <Gyms api={api} /> : <Workouts api={api} />}
+    </>
   );
 }
 
@@ -277,33 +300,5 @@ function Business({
         <button type="submit">Add branch</button>
       </form>
     </section>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = 'text',
-  required = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  required?: boolean;
-}) {
-  const id = useId();
-  return (
-    <>
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        required={required}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </>
   );
 }

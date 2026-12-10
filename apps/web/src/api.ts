@@ -32,6 +32,26 @@ export interface NewLocation {
   address: string;
 }
 
+export interface Exercise {
+  name: string;
+  sets: number;
+  reps: string;
+}
+
+export interface NewWorkout {
+  title: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+  durationMin: number;
+  category: string;
+  source: 'own' | 'licensed' | 'trainer';
+  exercises: Exercise[];
+}
+
+export interface Workout extends NewWorkout {
+  id: string;
+  status: 'pending' | 'approved' | 'hidden';
+}
+
 /** What the screens need. Tests replace it with a fake. */
 export interface AdminApi {
   hasSession(): Promise<boolean>;
@@ -45,6 +65,9 @@ export interface AdminApi {
   setPartnerStatus(partnerId: string, status: Partner['status']): Promise<void>;
   addLocation(partnerId: string, location: NewLocation): Promise<void>;
   setLocationStatus(locationId: string, status: Location['status']): Promise<void>;
+  listWorkouts(): Promise<Workout[]>;
+  addWorkout(workout: NewWorkout): Promise<void>;
+  setWorkoutStatus(workoutId: string, status: Workout['status']): Promise<void>;
 }
 
 // The database checks admin rights on every call. The page is not trusted.
@@ -118,6 +141,25 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async setLocationStatus(locationId, status) {
       await call('admin_set_location_status', { p_location: locationId, p_status: status });
+    },
+    async listWorkouts() {
+      const rows = await call<(Omit<Workout, 'durationMin'> & { duration_min: number })[]>(
+        'admin_list_workouts',
+      );
+      return rows.map(({ duration_min, ...row }) => ({ ...row, durationMin: duration_min }));
+    },
+    async addWorkout(workout) {
+      await call('admin_add_workout', {
+        p_title: workout.title,
+        p_level: workout.level,
+        p_duration: workout.durationMin,
+        p_category: workout.category,
+        p_source: workout.source,
+        p_exercises: workout.exercises,
+      });
+    },
+    async setWorkoutStatus(workoutId, status) {
+      await call('admin_set_workout_status', { p_workout: workoutId, p_status: status });
     },
   };
 }
