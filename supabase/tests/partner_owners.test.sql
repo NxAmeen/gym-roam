@@ -41,7 +41,7 @@ select ok(not has_function_privilege('anon', 'public.admin_add_owner(uuid, text)
 set local role authenticated;
 
 -- 3-8. A member is not an owner and gets nothing.
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000e","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000e","role":"authenticated","aal":"aal2"}', true);
 select is(public.am_i_owner(), false, 'a member is not an owner');
 select throws_ok($$select * from public.owner_list_locations()$$,
   '42501', 'not_owner', 'a member cannot list a business''s branches');
@@ -55,12 +55,12 @@ select throws_ok($$select public.admin_add_owner('b3000000-0000-0000-0000-000000
   '42501', 'not_admin', 'a member cannot make themselves an owner');
 
 -- 9. Front-desk staff are not owners either.
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000f","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000f","role":"authenticated","aal":"aal2"}', true);
 select throws_ok($$select * from public.owner_visit_counts('2027-01-01', '2027-01-31')$$,
   '42501', 'not_owner', 'front-desk staff cannot read visit counts');
 
 -- 10-14. The administrator links owners by email.
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000a","role":"authenticated","aal":"aal2"}', true);
 select lives_ok(
   $$select public.admin_add_owner('b3000000-0000-0000-0000-000000000001', '  Owner-One@Example.test ')$$,
   'an admin adds an owner by email, ignoring case and spaces');
@@ -81,7 +81,7 @@ select results_eq(
 select public.admin_add_owner('b3000000-0000-0000-0000-000000000002', 'owner-two@example.test');
 
 -- 15-23. Owner One sees their own business only.
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}', true);
 select is(public.am_i_owner(), true, 'an owner is recognised');
 select results_eq(
   $$select name, status from public.owner_list_locations()$$,
@@ -110,7 +110,7 @@ select is(pg_get_function_result('public.owner_visit_times(uuid, date)'::regproc
   'times carry no member details');
 
 -- 24. Owner Two sees only their own visits.
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}', true);
 select results_eq(
   $$select gym_location_id, day, visits from public.owner_visit_counts('2027-01-05', '2027-01-06')$$,
   $$values ('b4000000-0000-0000-0000-000000000003'::uuid, '2027-01-05'::date, 1)$$,
@@ -120,14 +120,14 @@ select results_eq(
 reset role;
 update public.partners set status = 'suspended' where id = 'b3000000-0000-0000-0000-000000000001';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}', true);
 select is((select count(*)::int from public.owner_visit_counts('2027-01-05', '2027-01-06')), 2,
   'a suspended business keeps read-only history');
 
 -- 26. Removing the link ends access.
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-00000000000a","role":"authenticated","aal":"aal2"}', true);
 select public.admin_remove_owner('b3000000-0000-0000-0000-000000000001', 'b2000000-0000-0000-0000-000000000001');
-select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}', true);
 select is(public.am_i_owner(), false, 'a removed owner is no longer an owner');
 
 -- 27-28. Adding and removing owners is logged.
