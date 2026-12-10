@@ -1,0 +1,78 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: #f5faf8;
+  color: #171d1c;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+section,
+main > form {
+  background: #fff;
+  border: 1px solid #d5ddda;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+form {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.4rem;
+  border: 1px solid #6f7976;
+  border-radius: 0.4rem;
+}
+
+button {
+  font: inherit;
+  justify-self: start;
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #006a60;
+  color: #fff;
+  cursor: pointer;
+}
+
+ul {
+  padding: 0;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0.35rem 0;
+}
+
+.status {
+  font-size: 0.8rem;
+  font-weight: normal;
+  background: #cce8e2;
+  border-radius: 1rem;
+  padding: 0.15rem 0.6rem;
+}
+
+.problem,
+[role='alert'] {
+  color: #ba1a1a;
+}
