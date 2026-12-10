@@ -10,6 +10,8 @@ import '../gyms/gyms_screen.dart';
 import '../membership/membership_screen.dart';
 import '../membership/membership_service.dart';
 import '../profile/profile_screen.dart';
+import '../workouts/workout_service.dart';
+import '../workouts/workouts_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -18,12 +20,14 @@ class HomeScreen extends StatefulWidget {
     required this.gymService,
     required this.checkInService,
     required this.membershipService,
+    required this.workoutService,
   });
 
   final AuthService authService;
   final GymService gymService;
   final CheckInService checkInService;
   final MembershipService membershipService;
+  final WorkoutService workoutService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -170,6 +174,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     child: const Text('My membership'),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => _open(
+                      WorkoutsScreen(workoutService: widget.workoutService),
+                    ),
+                    child: const Text('Workouts'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(

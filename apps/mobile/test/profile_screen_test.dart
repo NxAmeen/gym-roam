@@ -78,7 +78,7 @@ void main() {
 
   testWidgets('home screen shows the new name after editing', (tester) async {
     final service = FakeAuthService(profile: {'full_name': 'Member A'});
-    await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService(), membershipService: FakeMembershipService(), checkInService: FakeCheckInService())));
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService(), membershipService: FakeMembershipService(), workoutService: FakeWorkoutService(), checkInService: FakeCheckInService())));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Edit profile'));
