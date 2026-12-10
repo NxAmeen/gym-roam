@@ -41,6 +41,13 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     listWorkouts: vi.fn(async () => []),
     addWorkout: vi.fn(async () => {}),
     setWorkoutStatus: vi.fn(async () => {}),
+    isOwner: vi.fn(async () => false),
+    ownerLocations: vi.fn(async () => []),
+    visitCounts: vi.fn(async () => []),
+    visitTimes: vi.fn(async () => []),
+    listOwners: vi.fn(async () => []),
+    addOwner: vi.fn(async () => {}),
+    removeOwner: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -79,11 +86,11 @@ describe('signing in', () => {
     expect(screen.queryByText(/invalid login/)).toBeNull();
   });
 
-  it('refuses an account that is not an administrator', async () => {
+  it('refuses an account that is neither administrator nor owner', async () => {
     const api = fakeApi({ isAdmin: vi.fn(async () => false) });
     render(<App api={api} />);
 
-    await screen.findByText('This account is not an administrator.');
+    await screen.findByText('This account is not an administrator or a gym owner.');
     expect(api.listPartners).not.toHaveBeenCalled();
     click('Sign out');
     expect(api.signOut).toHaveBeenCalled();

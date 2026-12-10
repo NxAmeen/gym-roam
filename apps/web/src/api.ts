@@ -52,6 +52,28 @@ export interface Workout extends NewWorkout {
   status: 'pending' | 'approved' | 'hidden';
 }
 
+export interface OwnerLocation {
+  id: string;
+  partnerName: string;
+  name: string;
+  emirate: string;
+  address: string;
+  status: Location['status'];
+}
+
+/** Visits at one branch on one UAE day. No member details. */
+export interface VisitCount {
+  locationId: string;
+  day: string;
+  visits: number;
+}
+
+export interface OwnerAccount {
+  partnerId: string;
+  userId: string;
+  email: string;
+}
+
 /** What the screens need. Tests replace it with a fake. */
 export interface AdminApi {
   hasSession(): Promise<boolean>;
@@ -68,6 +90,13 @@ export interface AdminApi {
   listWorkouts(): Promise<Workout[]>;
   addWorkout(workout: NewWorkout): Promise<void>;
   setWorkoutStatus(workoutId: string, status: Workout['status']): Promise<void>;
+  isOwner(): Promise<boolean>;
+  ownerLocations(): Promise<OwnerLocation[]>;
+  visitCounts(from: string, to: string): Promise<VisitCount[]>;
+  visitTimes(locationId: string, day: string): Promise<string[]>;
+  listOwners(): Promise<OwnerAccount[]>;
+  addOwner(partnerId: string, email: string): Promise<void>;
+  removeOwner(partnerId: string, userId: string): Promise<void>;
 }
 
 // The database checks admin rights on every call. The page is not trusted.
@@ -141,6 +170,50 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async setLocationStatus(locationId, status) {
       await call('admin_set_location_status', { p_location: locationId, p_status: status });
+    },
+    isOwner: () => call<boolean>('am_i_owner'),
+    async ownerLocations() {
+      const rows = await call<Row[]>('owner_list_locations');
+      return rows.map((row) => ({
+        id: row.id!,
+        partnerName: row.partner_name!,
+        name: row.name!,
+        emirate: row.emirate!,
+        address: row.address!,
+        status: row.status as Location['status'],
+      }));
+    },
+    async visitCounts(from, to) {
+      const rows = await call<{ gym_location_id: string; day: string; visits: number }[]>(
+        'owner_visit_counts',
+        { p_from: from, p_to: to },
+      );
+      return rows.map((row) => ({
+        locationId: row.gym_location_id,
+        day: row.day,
+        visits: row.visits,
+      }));
+    },
+    async visitTimes(locationId, day) {
+      const rows = await call<{ checked_in_at: string }[]>('owner_visit_times', {
+        p_location: locationId,
+        p_day: day,
+      });
+      return rows.map((row) => row.checked_in_at);
+    },
+    async listOwners() {
+      const rows = await call<Row[]>('admin_list_owners');
+      return rows.map((row) => ({
+        partnerId: row.partner_id!,
+        userId: row.user_id!,
+        email: row.email!,
+      }));
+    },
+    async addOwner(partnerId, email) {
+      await call('admin_add_owner', { p_partner: partnerId, p_email: email });
+    },
+    async removeOwner(partnerId, userId) {
+      await call('admin_remove_owner', { p_partner: partnerId, p_user: userId });
     },
     async listWorkouts() {
       const rows = await call<(Omit<Workout, 'durationMin'> & { duration_min: number })[]>(
