@@ -12,7 +12,7 @@ Future<void> openMembership(WidgetTester tester, FakeMembershipService service) 
       authService: FakeAuthService(profile: {'full_name': 'Member A'}),
       gymService: FakeGymService(),
       checkInService: FakeCheckInService(),
-      membershipService: service,
+      membershipService: service, workoutService: FakeWorkoutService(),
     ),
   ));
   await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'package:gym_mobile/auth/auth_service.dart';
 import 'package:gym_mobile/gyms/gym_service.dart';
 import 'package:gym_mobile/membership/membership_service.dart';
+import 'package:gym_mobile/workouts/workout_service.dart';
 
 /// A fake membership for widget tests.
 class FakeMembershipService implements MembershipService {
@@ -124,4 +125,45 @@ class FakeAuthService implements AuthService {
     if (updateError != null) throw updateError!;
     profile = {...?profile, 'full_name': fullName, 'emirate_of_residence': emirate};
   }
+}
+
+/// Fake workouts for widget tests.
+class FakeWorkoutService implements WorkoutService {
+  FakeWorkoutService({
+    this.member = true,
+    this.workouts = const [],
+    this.exercises = const [],
+    this.history = const [],
+    this.loadError,
+    this.logError,
+  });
+
+  final bool member;
+  final List<Workout> workouts;
+  final List<Exercise> exercises;
+  final List<WorkoutRecord> history;
+  final Object? loadError;
+  final Object? logError;
+  final List<String> logged = [];
+
+  @override
+  Future<bool> isMember() async {
+    if (loadError != null) throw loadError!;
+    return member;
+  }
+
+  @override
+  Future<List<Workout>> loadWorkouts() async => workouts;
+
+  @override
+  Future<List<Exercise>> loadExercises(String workoutId) async => exercises;
+
+  @override
+  Future<void> logWorkout(String workoutId) async {
+    if (logError != null) throw logError!;
+    logged.add(workoutId);
+  }
+
+  @override
+  Future<List<WorkoutRecord>> loadHistory() async => history;
 }

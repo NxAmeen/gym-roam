@@ -147,7 +147,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: HomeScreen(
           authService: FakeAuthService(profile: {'full_name': 'Member M'}),
-          gymService: FakeGymService(), membershipService: FakeMembershipService(),
+          gymService: FakeGymService(), membershipService: FakeMembershipService(), workoutService: FakeWorkoutService(),
           checkInService: service,
         ),
       ));

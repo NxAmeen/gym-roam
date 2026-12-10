@@ -9,7 +9,7 @@ Future<void> pumpHome(WidgetTester tester, FakeAuthService service) async {
   await tester.pumpWidget(MaterialApp(
     home: HomeScreen(
       authService: service,
-      gymService: FakeGymService(), membershipService: FakeMembershipService(),
+      gymService: FakeGymService(), membershipService: FakeMembershipService(), workoutService: FakeWorkoutService(),
       checkInService: FakeCheckInService(),
     ),
   ));
