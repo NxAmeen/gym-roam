@@ -43,6 +43,10 @@ single-use access token.
 - Saves older than 24 hours are flagged. Ten wrong saved codes in an hour
   block that staff account for a while. Sending the same save again gives the
   first answer.
+- Every check-in attempt has an id, online ones too (added 2026-12-12). If an
+  online check-in succeeds but the reply is lost, the desk saves the attempt
+  with the same id. It is counted once and not flagged. A copied code is a new
+  attempt and is still flagged.
 
 ## Not decided or not built
 
