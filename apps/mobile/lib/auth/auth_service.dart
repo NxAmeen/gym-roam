@@ -17,6 +17,11 @@ abstract class AuthService {
 
   Future<void> signOut();
 
+  /// Asks for the signed-in member's account to be deleted after 10 days.
+  Future<void> requestAccountDeletion();
+
+  Future<void> cancelAccountDeletion();
+
   /// The signed-in member's own profile row, or null if none exists yet.
   /// Row-level security limits the query to that member's row.
   Future<Map<String, dynamic>?> loadOwnProfile();
@@ -58,12 +63,22 @@ class SupabaseAuthService implements AuthService {
   Future<void> signOut() => _client.auth.signOut();
 
   @override
+  Future<void> requestAccountDeletion() async {
+    await _client.rpc<dynamic>('request_account_deletion');
+  }
+
+  @override
+  Future<void> cancelAccountDeletion() async {
+    await _client.rpc<dynamic>('cancel_account_deletion');
+  }
+
+  @override
   Future<Map<String, dynamic>?> loadOwnProfile() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
     return _client
         .from('members')
-        .select('full_name, email, emirate_of_residence')
+        .select('full_name, email, emirate_of_residence, deletion_requested_at')
         .eq('id', user.id)
         .maybeSingle();
   }

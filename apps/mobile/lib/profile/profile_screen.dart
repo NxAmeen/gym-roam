@@ -20,6 +20,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _loadFailed = false;
   bool _saving = false;
+  bool _deletionPending = false;
   String? _saveError;
 
   @override
@@ -42,6 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _nameController.text = (profile?['full_name'] as String?) ?? '';
         _emirate = emirates.contains(emirate) ? emirate : null;
+        _deletionPending = profile?['deletion_requested_at'] != null;
         _loading = false;
       });
     } catch (_) {
@@ -71,6 +73,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() {
           _saving = false;
           _saveError = 'Could not save. Try again.';
+        });
+      }
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'Your account is deleted after 10 days, and you can cancel before then. '
+          'After that it cannot be undone. Your subscription ends, and your name '
+          'and contact details are erased. Visit records are kept without them.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Go back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete my account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await widget.authService.requestAccountDeletion();
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = 'Could not request deletion. Try again.';
         });
       }
     }
@@ -118,6 +160,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onPressed: _saving ? null : _save,
           child: const Text('Save'),
         ),
+        if (!_deletionPending) ...[
+          const SizedBox(height: 32),
+          TextButton(
+            onPressed: _saving ? null : _deleteAccount,
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete account'),
+          ),
+        ],
       ],
     );
   }

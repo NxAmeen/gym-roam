@@ -28,7 +28,26 @@ class FakeAuthService implements AuthService {
     this.profile,
     this.profileError,
     this.updateError,
+    this.deletionError,
   });
+
+  final Object? deletionError;
+  int deletionRequests = 0;
+  int deletionCancels = 0;
+
+  @override
+  Future<void> requestAccountDeletion() async {
+    deletionRequests++;
+    if (deletionError != null) throw deletionError!;
+    profile = {...?profile, 'deletion_requested_at': '2026-12-10T12:00:00Z'};
+  }
+
+  @override
+  Future<void> cancelAccountDeletion() async {
+    deletionCancels++;
+    if (deletionError != null) throw deletionError!;
+    profile = {...?profile, 'deletion_requested_at': null};
+  }
 
   final Object? signInError;
   final Object? signUpError;

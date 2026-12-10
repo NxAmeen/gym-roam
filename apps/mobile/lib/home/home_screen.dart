@@ -25,7 +25,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Future<Map<String, dynamic>?> _profile = widget.authService.loadOwnProfile();
+  late Future<Map<String, dynamic>?> _profile = widget.authService
+      .loadOwnProfile();
 
   // A failure here only hides the staff button; the member can still check in.
   late final Future<List<StaffLocation>> _staffLocations = widget.checkInService
@@ -42,11 +43,59 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => ProfileScreen(authService: widget.authService),
       ),
     );
-    if (saved == true && mounted) {
-      setState(() {
-        _profile = widget.authService.loadOwnProfile();
-      });
+    if (saved == true && mounted) _reloadProfile();
+  }
+
+  void _reloadProfile() {
+    setState(() {
+      _profile = widget.authService.loadOwnProfile();
+    });
+  }
+
+  Future<void> _keepAccount() async {
+    try {
+      await widget.authService.cancelAccountDeletion();
+      if (mounted) _reloadProfile();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not cancel. Try again.')),
+      );
     }
+  }
+
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December', //
+  ];
+
+  /// The notice shown while deletion is pending, or null if none is.
+  Widget? _deletionNotice(Map<String, dynamic> profile) {
+    final requested = DateTime.tryParse(
+      (profile['deletion_requested_at'] as String?) ?? '',
+    );
+    if (requested == null) return null;
+    final due = requested.add(const Duration(days: 10)).toLocal();
+    return Card(
+      margin: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text(
+              'Your account will be deleted on '
+              '${due.day} ${_months[due.month - 1]} ${due.year}.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton.tonal(
+              onPressed: _keepAccount,
+              child: const Text('Keep my account'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -76,50 +125,60 @@ class _HomeScreenState extends State<HomeScreen> {
               return const Text('No profile yet.');
             }
             final name = (profile['full_name'] as String?)?.trim();
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  (name == null || name.isEmpty) ? 'Welcome' : 'Welcome, $name',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => _open(MemberCodeScreen(checkInService: widget.checkInService)),
-                  child: const Text('Show check-in code'),
-                ),
-                FutureBuilder<List<StaffLocation>>(
-                  future: _staffLocations,
-                  builder: (context, staff) {
-                    final locations = staff.data ?? const <StaffLocation>[];
-                    if (locations.isEmpty) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: FilledButton.tonal(
-                        onPressed: () => _open(StaffCheckInScreen(
-                          checkInService: widget.checkInService,
-                          locations: locations,
-                        )),
-                        child: const Text('Verify a member'),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _editProfile,
-                  child: const Text('Edit profile'),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => GymsScreen(gymService: widget.gymService),
-                    ),
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ?_deletionNotice(profile),
+                  Text(
+                    (name == null || name.isEmpty)
+                        ? 'Welcome'
+                        : 'Welcome, $name',
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  child: const Text('Find gyms'),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => _open(
+                      MemberCodeScreen(checkInService: widget.checkInService),
+                    ),
+                    child: const Text('Show check-in code'),
+                  ),
+                  FutureBuilder<List<StaffLocation>>(
+                    future: _staffLocations,
+                    builder: (context, staff) {
+                      final locations = staff.data ?? const <StaffLocation>[];
+                      if (locations.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: FilledButton.tonal(
+                          onPressed: () => _open(
+                            StaffCheckInScreen(
+                              checkInService: widget.checkInService,
+                              locations: locations,
+                            ),
+                          ),
+                          child: const Text('Verify a member'),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: _editProfile,
+                    child: const Text('Edit profile'),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            GymsScreen(gymService: widget.gymService),
+                      ),
+                    ),
+                    child: const Text('Find gyms'),
+                  ),
+                ],
+              ),
             );
           },
         ),
