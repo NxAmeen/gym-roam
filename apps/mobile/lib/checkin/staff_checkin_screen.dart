@@ -107,6 +107,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     String code,
     VerificationMethod method,
     DateTime seenAt,
+    String attemptId,
   ) async {
     final clean = code.replaceAll(RegExp('[^A-Za-z0-9]'), '').toUpperCase();
     if (!_codePattern.hasMatch(clean)) {
@@ -118,6 +119,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         locationId: _locationId,
         method: method,
         seenAt: seenAt,
+        id: attemptId,
       );
     } on CodeAlreadySaved {
       return (_Outcome.refused, 'This code is already saved. Ask for a new one.');
@@ -162,6 +164,8 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
 
     // Taken now: a request with no connection can take a while to give up.
     final seenAt = widget.now();
+    // Sent with the online attempt and kept if it has to be saved.
+    final attemptId = newAttemptId();
     var outcome = _Outcome.refused;
     String message;
     try {
@@ -169,6 +173,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         code: code,
         locationId: _locationId,
         method: method,
+        attemptId: attemptId,
       );
       // Only the server's explicit "admitted" lets anyone in.
       if (answer.result == 'admitted') outcome = _Outcome.admitted;
@@ -176,7 +181,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
           ? 'Admitted: ${answer.memberName ?? 'name not set'}'
           : _refusals[answer.result] ?? 'Not admitted.';
     } on NoConnection {
-      (outcome, message) = await _saveForLater(code, method, seenAt);
+      (outcome, message) = await _saveForLater(code, method, seenAt, attemptId);
     } catch (_) {
       message = 'Could not check the code. Try again.';
     }

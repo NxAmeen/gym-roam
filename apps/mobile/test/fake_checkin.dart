@@ -35,6 +35,7 @@ class FakeCheckInService implements CheckInService {
   String? lastCode;
   String? lastLocationId;
   VerificationMethod? lastMethod;
+  final List<String> attemptIds = [];
 
   @override
   Future<IssuedCode> issueCode() async {
@@ -48,7 +49,9 @@ class FakeCheckInService implements CheckInService {
     required String code,
     required String locationId,
     required VerificationMethod method,
+    required String attemptId,
   }) async {
+    attemptIds.add(attemptId);
     redeemCalls++;
     lastMethod = method;
     lastCode = code;

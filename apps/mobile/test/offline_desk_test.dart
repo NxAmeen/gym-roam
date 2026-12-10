@@ -119,6 +119,28 @@ void main() {
     expect(service.sent.single.$1.seenAt, DateTime.utc(2026, 12, 10, 12));
   });
 
+  testWidgets('keeps the id of the online attempt, so a lost reply is not flagged',
+      (tester) async {
+    final service = FakeCheckInService()..offline = true;
+    await pumpDesk(tester, service);
+    await submit(tester, 'ABCDEFGH');
+
+    service.offline = false;
+    await sendNow(tester);
+
+    expect(service.sent.single.$1.id, service.attemptIds.single);
+  });
+
+  testWidgets('gives each attempt its own id', (tester) async {
+    final service = FakeCheckInService();
+    await pumpDesk(tester, service);
+
+    await submit(tester, 'ABCDEFGH');
+    await submit(tester, 'ABCDEFGH');
+
+    expect(service.attemptIds.toSet(), hasLength(2));
+  });
+
   testWidgets('never sends a time before the seen time', (tester) async {
     var time = DateTime.utc(2026, 12, 10, 12);
     final service = FakeCheckInService()..offline = true;
