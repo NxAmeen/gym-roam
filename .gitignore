@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 .env
 .env.*
 !.env.example
@@ -9,3 +9,4 @@ build/
 *.log
 supabase/.temp/
 supabase/.branches/
+dist/

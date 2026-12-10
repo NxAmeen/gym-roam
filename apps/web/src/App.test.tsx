@@ -1,0 +1,185 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { AdminApi, Location, Partner } from './api';
+import { App } from './App';
+
+afterEach(cleanup);
+
+const partner: Partner = {
+  id: 'p1',
+  legalName: 'Test Fitness',
+  status: 'pending',
+  tradeLicenceNumber: null,
+  contactName: null,
+  contactEmail: null,
+  contactPhone: null,
+};
+
+const branch: Location = {
+  id: 'l1',
+  partnerId: 'p1',
+  name: 'Test Branch',
+  emirate: 'Dubai',
+  address: '1 Test Street',
+  status: 'pending',
+};
+
+function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
+  return {
+    hasSession: vi.fn(async () => true),
+    signIn: vi.fn(async () => {}),
+    signOut: vi.fn(async () => {}),
+    isAdmin: vi.fn(async () => true),
+    listPartners: vi.fn(async () => [partner]),
+    listLocations: vi.fn(async () => [branch]),
+    addPartner: vi.fn(async () => {}),
+    saveDetails: vi.fn(async () => {}),
+    setPartnerStatus: vi.fn(async () => {}),
+    addLocation: vi.fn(async () => {}),
+    setLocationStatus: vi.fn(async () => {}),
+    ...overrides,
+  };
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+const business = () => screen.findByRole('region', { name: 'Test Fitness' });
+
+describe('signing in', () => {
+  it('shows the sign-in form to a signed-out visitor, and no gym data', async () => {
+    const api = fakeApi({ hasSession: vi.fn(async () => false) });
+    render(<App api={api} />);
+
+    await screen.findByRole('button', { name: 'Sign in' });
+    expect(api.listPartners).not.toHaveBeenCalled();
+  });
+
+  it('shows a generic message when sign-in fails', async () => {
+    const api = fakeApi({
+      hasSession: vi.fn(async () => false),
+      signIn: vi.fn(async () => {
+        throw new Error('invalid login credentials');
+      }),
+    });
+    render(<App api={api} />);
+    await screen.findByRole('button', { name: 'Sign in' });
+
+    type('Email', 'a@example.test');
+    type('Password', 'wrong-password');
+    click('Sign in');
+
+    await screen.findByText('Sign-in failed. Check your email and password.');
+    expect(screen.queryByText(/invalid login/)).toBeNull();
+  });
+
+  it('refuses an account that is not an administrator', async () => {
+    const api = fakeApi({ isAdmin: vi.fn(async () => false) });
+    render(<App api={api} />);
+
+    await screen.findByText('This account is not an administrator.');
+    expect(api.listPartners).not.toHaveBeenCalled();
+    click('Sign out');
+    expect(api.signOut).toHaveBeenCalled();
+  });
+});
+
+describe('managing gyms', () => {
+  it('lists businesses with their branches', async () => {
+    render(<App api={fakeApi()} />);
+
+    const region = within(await business());
+    expect(region.getByText('Test Branch')).toBeTruthy();
+    expect(region.getByText('Dubai, 1 Test Street')).toBeTruthy();
+  });
+
+  it('adds a business and reloads the list', async () => {
+    const api = fakeApi();
+    render(<App api={api} />);
+    await business();
+
+    type('Business name', 'New Gym Co');
+    click('Add business');
+
+    await waitFor(() => expect(api.addPartner).toHaveBeenCalledWith('New Gym Co'));
+    await waitFor(() => expect(api.listPartners).toHaveBeenCalledTimes(2));
+  });
+
+  it('saves licence and contact details', async () => {
+    const api = fakeApi();
+    render(<App api={api} />);
+    await business();
+
+    type('Trade licence number', 'LIC-1');
+    type('Contact name', 'Contact Person');
+    type('Contact email', 'c@example.test');
+    click('Save details');
+
+    await waitFor(() =>
+      expect(api.saveDetails).toHaveBeenCalledWith('p1', {
+        tradeLicenceNumber: 'LIC-1',
+        contactName: 'Contact Person',
+        contactEmail: 'c@example.test',
+        contactPhone: '',
+      }),
+    );
+  });
+
+  it('explains why activation was refused', async () => {
+    const api = fakeApi({
+      setPartnerStatus: vi.fn(async () => {
+        throw { message: 'details_required' };
+      }),
+    });
+    render(<App api={api} />);
+    await business();
+
+    click('Activate Test Fitness');
+
+    await screen.findByText('Add a licence number, a contact name, and an email or phone first.');
+  });
+
+  it('approves a branch', async () => {
+    const api = fakeApi();
+    render(<App api={api} />);
+    await business();
+
+    click('Approve Test Branch');
+
+    await waitFor(() => expect(api.setLocationStatus).toHaveBeenCalledWith('l1', 'approved'));
+  });
+
+  it('adds a branch to a business', async () => {
+    const api = fakeApi();
+    render(<App api={api} />);
+    await business();
+
+    type('Branch name', 'Marina');
+    type('Emirate', 'Sharjah');
+    type('Address', '2 Test Street');
+    click('Add branch');
+
+    await waitFor(() =>
+      expect(api.addLocation).toHaveBeenCalledWith('p1', {
+        name: 'Marina',
+        emirate: 'Sharjah',
+        address: '2 Test Street',
+      }),
+    );
+  });
+
+  it('shows a message without the raw error when loading fails', async () => {
+    const api = fakeApi({
+      listPartners: vi.fn(async () => {
+        throw new Error('permission denied for table partners');
+      }),
+    });
+    render(<App api={api} />);
+
+    await screen.findByText('Could not load the gyms.');
+    expect(screen.queryByText(/permission denied/)).toBeNull();
+  });
+});
