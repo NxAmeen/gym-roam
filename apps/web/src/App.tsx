@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 
-import type { AdminApi, Details, Location, Partner } from './api';
+import type { AdminApi, Details, Location, OwnerAccount, Partner } from './api';
 import { Field } from './Field';
+import { Owner } from './Owner';
 import { Workouts } from './Workouts';
 
 const emirates = [
@@ -14,7 +15,7 @@ const emirates = [
   'Fujairah',
 ];
 
-type Access = 'loading' | 'signedOut' | 'notAdmin' | 'admin';
+type Access = 'loading' | 'signedOut' | 'none' | 'admin' | 'owner';
 
 export function App({ api }: { api: AdminApi }) {
   const [access, setAccess] = useState<Access>('loading');
@@ -22,7 +23,9 @@ export function App({ api }: { api: AdminApi }) {
   const check = useCallback(async () => {
     try {
       if (!(await api.hasSession())) return setAccess('signedOut');
-      setAccess((await api.isAdmin()) ? 'admin' : 'notAdmin');
+      // This only picks the view. The database checks rights on every call.
+      if (await api.isAdmin()) return setAccess('admin');
+      setAccess((await api.isOwner()) ? 'owner' : 'none');
     } catch {
       setAccess('signedOut');
     }
@@ -43,12 +46,14 @@ export function App({ api }: { api: AdminApi }) {
   return (
     <main>
       <header>
-        <h1>Gym administration</h1>
+        <h1>{access === 'owner' ? 'Your gym visits' : 'Gym administration'}</h1>
         <button type="button" onClick={signOut}>
           Sign out
         </button>
       </header>
-      {access === 'admin' ? <Sections api={api} /> : <p>This account is not an administrator.</p>}
+      {access === 'admin' && <Sections api={api} />}
+      {access === 'owner' && <Owner api={api} />}
+      {access === 'none' && <p>This account is not an administrator or a gym owner.</p>}
     </main>
   );
 }
@@ -93,7 +98,7 @@ function SignIn({ api, onSignedIn }: { api: AdminApi; onSignedIn: () => Promise<
 
   return (
     <main>
-      <h1>Gym administration</h1>
+      <h1>Gym dashboard</h1>
       <form onSubmit={submit}>
         <Field label="Email" type="email" value={email} onChange={setEmail} required />
         <Field label="Password" type="password" value={password} onChange={setPassword} required />
@@ -109,21 +114,32 @@ function messageFor(error: unknown): string {
   if (code === 'details_required') {
     return 'Add a licence number, a contact name, and an email or phone first.';
   }
+  if (code === 'account_not_found') {
+    return 'No account has that email. Ask them to sign up in the app first.';
+  }
   return 'Something went wrong. Try again.';
 }
 
 type Run = (action: () => Promise<void>) => Promise<boolean>;
 
 function Gyms({ api }: { api: AdminApi }) {
-  const [data, setData] = useState<{ partners: Partner[]; locations: Location[] }>();
+  const [data, setData] = useState<{
+    partners: Partner[];
+    locations: Location[];
+    owners: OwnerAccount[];
+  }>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [problem, setProblem] = useState('');
   const [name, setName] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const [partners, locations] = await Promise.all([api.listPartners(), api.listLocations()]);
-      setData({ partners, locations });
+      const [partners, locations, owners] = await Promise.all([
+        api.listPartners(),
+        api.listLocations(),
+        api.listOwners(),
+      ]);
+      setData({ partners, locations, owners });
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -174,6 +190,7 @@ function Gyms({ api }: { api: AdminApi }) {
           run={run}
           partner={partner}
           locations={data.locations.filter((location) => location.partnerId === partner.id)}
+          owners={data.owners.filter((owner) => owner.partnerId === partner.id)}
         />
       ))}
     </>
@@ -185,11 +202,13 @@ function Business({
   run,
   partner,
   locations,
+  owners,
 }: {
   api: AdminApi;
   run: Run;
   partner: Partner;
   locations: Location[];
+  owners: OwnerAccount[];
 }) {
   const [details, setDetails] = useState<Details>({
     tradeLicenceNumber: partner.tradeLicenceNumber ?? '',
@@ -199,6 +218,7 @@ function Business({
   });
   const [branch, setBranch] = useState({ name: '', emirate: emirates[0], address: '' });
   const emirateId = useId();
+  const [ownerEmail, setOwnerEmail] = useState('');
 
   const set = (key: keyof Details) => (value: string) => setDetails({ ...details, [key]: value });
 
@@ -212,6 +232,11 @@ function Business({
     if (await run(() => api.addLocation(partner.id, branch))) {
       setBranch({ name: '', emirate: branch.emirate, address: '' });
     }
+  };
+
+  const addOwner = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await run(() => api.addOwner(partner.id, ownerEmail.trim()))) setOwnerEmail('');
   };
 
   const active = partner.status === 'active';
@@ -246,6 +271,32 @@ function Business({
         />
         <Field label="Contact phone" value={details.contactPhone} onChange={set('contactPhone')} />
         <button type="submit">Save details</button>
+      </form>
+
+      <h3>Owners</h3>
+      <ul>
+        {owners.map((owner) => (
+          <li key={owner.userId}>
+            <span>{owner.email}</span>
+            <button
+              type="button"
+              aria-label={`Remove ${owner.email} from ${partner.legalName}`}
+              onClick={() => run(() => api.removeOwner(partner.id, owner.userId))}
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={addOwner}>
+        <Field
+          label="Owner email"
+          type="email"
+          value={ownerEmail}
+          onChange={setOwnerEmail}
+          required
+        />
+        <button type="submit">Add owner</button>
       </form>
 
       <h3>Branches</h3>
