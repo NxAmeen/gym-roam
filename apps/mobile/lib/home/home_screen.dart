@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_service.dart';
 import '../checkin/checkin_service.dart';
 import '../checkin/member_code_screen.dart';
+import '../checkin/offline_desk.dart';
 import '../checkin/staff_checkin_screen.dart';
 import '../format.dart';
 import '../gyms/gym_service.dart';
@@ -38,9 +39,34 @@ class _HomeScreenState extends State<HomeScreen> {
       .loadOwnProfile();
 
   // A failure here only hides the staff button; the member can still check in.
-  late final Future<List<StaffLocation>> _staffLocations = widget.checkInService
-      .staffLocations()
-      .catchError((Object _) => const <StaffLocation>[]);
+  // Without a connection, the gyms remembered from last time are used.
+  late final Future<List<StaffLocation>> _staffLocations =
+      OfflineDesk(widget.checkInService)
+          .staffLocations()
+          .catchError((Object _) => const <StaffLocation>[]);
+
+  /// Shown only to gym staff.
+  Widget _staffButton() {
+    return FutureBuilder<List<StaffLocation>>(
+      future: _staffLocations,
+      builder: (context, staff) {
+        final locations = staff.data ?? const <StaffLocation>[];
+        if (locations.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: FilledButton.tonal(
+            onPressed: () => _open(
+              StaffCheckInScreen(
+                checkInService: widget.checkInService,
+                locations: locations,
+              ),
+            ),
+            child: const Text('Verify a member'),
+          ),
+        );
+      },
+    );
+  }
 
   void _open(Widget screen) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -122,7 +148,11 @@ class _HomeScreenState extends State<HomeScreen> {
               return const CircularProgressIndicator();
             }
             if (snapshot.hasError) {
-              return const Text('Could not load your profile.');
+              // Staff must still reach the desk screen without a connection.
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [const Text('Could not load your profile.'), _staffButton()],
+              );
             }
             final profile = snapshot.data;
             if (profile == null) {
@@ -147,25 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: const Text('Show check-in code'),
                   ),
-                  FutureBuilder<List<StaffLocation>>(
-                    future: _staffLocations,
-                    builder: (context, staff) {
-                      final locations = staff.data ?? const <StaffLocation>[];
-                      if (locations.isEmpty) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: FilledButton.tonal(
-                          onPressed: () => _open(
-                            StaffCheckInScreen(
-                              checkInService: widget.checkInService,
-                              locations: locations,
-                            ),
-                          ),
-                          child: const Text('Verify a member'),
-                        ),
-                      );
-                    },
-                  ),
+                  _staffButton(),
                   const SizedBox(height: 12),
                   FilledButton.tonal(
                     onPressed: () => _open(

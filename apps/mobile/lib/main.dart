@@ -29,7 +29,10 @@ Future<void> main() async {
     checkInService: SupabaseCheckInService(client),
     membershipService: SupabaseMembershipService(client),
     workoutService: SupabaseWorkoutService(client),
-    authChanges: client.auth.onAuthStateChange.map((state) => state.session != null),
+    // A failed session refresh (no connection) must not look like signing out.
+    authChanges: client.auth.onAuthStateChange
+        .map((state) => state.session != null)
+        .handleError((Object _) {}),
     initiallySignedIn: client.auth.currentSession != null,
   ));
 }

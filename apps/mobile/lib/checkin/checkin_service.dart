@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// How long the server keeps a code valid.
@@ -29,6 +31,13 @@ class StaffLocation {
 
 class NoActiveSubscription implements Exception {}
 
+/// The server could not be reached.
+class NoConnection implements Exception {}
+
+/// Long enough for a slow connection. A request that times out is treated as
+/// having no connection.
+const _requestTimeout = Duration(seconds: 15);
+
 /// How the staff member received the code. Recorded with each visit.
 enum VerificationMethod {
   qr('qr'),
@@ -39,7 +48,45 @@ enum VerificationMethod {
   final String wireName;
 }
 
+/// A code the desk saw while it had no connection, waiting to be sent.
+class PendingVisit {
+  const PendingVisit({
+    required this.id,
+    required this.code,
+    required this.locationId,
+    required this.method,
+    required this.seenAt,
+  });
+
+  factory PendingVisit.fromJson(Map<String, dynamic> json) => PendingVisit(
+        id: json['id'] as String,
+        code: json['code'] as String,
+        locationId: json['location_id'] as String,
+        method: VerificationMethod.values
+            .firstWhere((m) => m.wireName == json['method']),
+        seenAt: DateTime.parse(json['seen_at'] as String),
+      );
+
+  /// Made on the phone, so a resend is not counted twice.
+  final String id;
+  final String code;
+  final String locationId;
+  final VerificationMethod method;
+  final DateTime seenAt;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'code': code,
+        'location_id': locationId,
+        'method': method.wireName,
+        'seen_at': seenAt.toUtc().toIso8601String(),
+      };
+}
+
 abstract class CheckInService {
+  /// The signed-in account, used to keep each person's saved data apart.
+  String get userId;
+
   /// A new single-use code. Throws [NoActiveSubscription].
   Future<IssuedCode> issueCode();
 
@@ -49,6 +96,9 @@ abstract class CheckInService {
     required VerificationMethod method,
   });
 
+  /// Sends a saved visit. Returns the server's answer. Throws [NoConnection].
+  Future<String> redeemOffline(PendingVisit visit, {required DateTime sentAt});
+
   /// Empty for members who are not gym staff.
   Future<List<StaffLocation>> staffLocations();
 }
@@ -57,6 +107,27 @@ class SupabaseCheckInService implements CheckInService {
   SupabaseCheckInService(this._client);
 
   final SupabaseClient _client;
+
+  @override
+  String get userId => _client.auth.currentUser?.id ?? '';
+
+  /// Turns a failure to reach the server into [NoConnection]. A refusal from
+  /// the server is passed on, so it is never mistaken for being offline.
+  Future<T> _reach<T>(Future<T> Function() request) async {
+    try {
+      return await request().timeout(_requestTimeout);
+    } on PostgrestException catch (error) {
+      // A gateway error means the database was not reached.
+      if (const {'502', '503', '504'}.contains(error.code)) throw NoConnection();
+      rethrow;
+    } on AuthRetryableFetchException {
+      throw NoConnection();
+    } on AuthException {
+      rethrow;
+    } on Exception {
+      throw NoConnection();
+    }
+  }
 
   @override
   Future<IssuedCode> issueCode() async {
@@ -79,17 +150,32 @@ class SupabaseCheckInService implements CheckInService {
     required String locationId,
     required VerificationMethod method,
   }) async {
-    final rows = await _client.rpc('redeem_access_token', params: {
-      'p_code': code,
-      'p_location': locationId,
-      'p_method': method.wireName,
-    }) as List<dynamic>;
+    final rows = await _reach(() async => await _client.rpc('redeem_access_token', params: {
+          'p_code': code,
+          'p_location': locationId,
+          'p_method': method.wireName,
+        })) as List<dynamic>;
     final row = rows.first as Map<String, dynamic>;
     return RedeemResult(row['result'] as String, memberName: row['member_name'] as String?);
   }
 
   @override
-  Future<List<StaffLocation>> staffLocations() async {
+  Future<String> redeemOffline(PendingVisit visit, {required DateTime sentAt}) async {
+    final answer = await _reach(() async => await _client.rpc('redeem_offline_code', params: {
+          'p_offline_id': visit.id,
+          'p_code': visit.code,
+          'p_location': visit.locationId,
+          'p_method': visit.method.wireName,
+          'p_seen_at': visit.seenAt.toUtc().toIso8601String(),
+          'p_sent_at': sentAt.toUtc().toIso8601String(),
+        }));
+    return answer as String;
+  }
+
+  @override
+  Future<List<StaffLocation>> staffLocations() => _reach(_loadStaffLocations);
+
+  Future<List<StaffLocation>> _loadStaffLocations() async {
     // Row-level security returns only this user's own assignments.
     final assignments = await _client.from('gym_staff').select('gym_location_id');
     if (assignments.isEmpty) return const [];

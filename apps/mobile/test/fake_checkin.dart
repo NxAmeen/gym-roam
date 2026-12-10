@@ -7,12 +7,28 @@ class FakeCheckInService implements CheckInService {
     this.redeemError,
     this.redeemResult = const RedeemResult('admitted', memberName: 'Member M'),
     this.locations = const [],
+    this.userId = 'staff-1',
   });
 
   Object? issueError;
   final Object? redeemError;
   final RedeemResult redeemResult;
   final List<StaffLocation> locations;
+
+  @override
+  final String userId;
+
+  /// Runs while a check-in request is waiting for the server.
+  void Function()? whileWaiting;
+
+  /// While true, nothing reaches the server.
+  bool offline = false;
+
+  /// The server's answer to a saved visit.
+  String offlineAnswer = 'admitted';
+
+  /// Saved visits that reached the server, with the time each was sent.
+  final List<(PendingVisit, DateTime)> sent = [];
 
   int issued = 0;
   int redeemCalls = 0;
@@ -37,10 +53,22 @@ class FakeCheckInService implements CheckInService {
     lastMethod = method;
     lastCode = code;
     lastLocationId = locationId;
+    whileWaiting?.call();
+    if (offline) throw NoConnection();
     if (redeemError != null) throw redeemError!;
     return redeemResult;
   }
 
   @override
-  Future<List<StaffLocation>> staffLocations() async => locations;
+  Future<String> redeemOffline(PendingVisit visit, {required DateTime sentAt}) async {
+    if (offline) throw NoConnection();
+    sent.add((visit, sentAt));
+    return offlineAnswer;
+  }
+
+  @override
+  Future<List<StaffLocation>> staffLocations() async {
+    if (offline) throw NoConnection();
+    return locations;
+  }
 }
