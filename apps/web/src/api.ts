@@ -74,11 +74,26 @@ export interface OwnerAccount {
   email: string;
 }
 
+/** What is left before the dashboard opens: nothing, a code, or setting one up. */
+export type SecondStep =
+  | { needed: 'none' }
+  | { needed: 'setup' }
+  | { needed: 'code'; factorId: string };
+
+export interface Setup {
+  factorId: string;
+  qrCode: string;
+  secret: string;
+}
+
 /** What the screens need. Tests replace it with a fake. */
 export interface AdminApi {
   hasSession(): Promise<boolean>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  secondStep(): Promise<SecondStep>;
+  startSetup(): Promise<Setup>;
+  verifyCode(factorId: string, code: string): Promise<void>;
   isAdmin(): Promise<boolean>;
   listPartners(): Promise<Partner[]>;
   listLocations(): Promise<Location[]>;
@@ -120,6 +135,39 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async signOut() {
       await client.auth.signOut();
+    },
+    // The database refuses dashboard actions until this level is reached.
+    async secondStep() {
+      const level = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (level.error) throw level.error;
+      if (level.data.currentLevel === 'aal2') return { needed: 'none' as const };
+      const factors = await client.auth.mfa.listFactors();
+      if (factors.error) throw factors.error;
+      // `totp` lists only authenticators whose setup was finished.
+      const factor = factors.data.totp[0];
+      return factor
+        ? { needed: 'code' as const, factorId: factor.id }
+        : { needed: 'setup' as const };
+    },
+    async startSetup() {
+      const factors = await client.auth.mfa.listFactors();
+      if (factors.error) throw factors.error;
+      // Clear a setup that was started and never finished.
+      for (const factor of factors.data.all) {
+        if (factor.status === 'unverified') {
+          await client.auth.mfa.unenroll({ factorId: factor.id });
+        }
+      }
+      const { data, error } = await client.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'Gym dashboard',
+      });
+      if (error) throw error;
+      return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+    },
+    async verifyCode(factorId, code) {
+      const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+      if (error) throw error;
     },
     isAdmin: () => call<boolean>('am_i_admin'),
     async listPartners() {

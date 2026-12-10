@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 
-import type { AdminApi, Details, Location, OwnerAccount, Partner } from './api';
+import type {
+  AdminApi,
+  Details,
+  Location,
+  OwnerAccount,
+  Partner,
+  SecondStep,
+} from './api';
 import { Field } from './Field';
 import { Owner } from './Owner';
+import { TwoStep } from './TwoStep';
 import { Workouts } from './Workouts';
 
 const emirates = [
@@ -15,17 +23,22 @@ const emirates = [
   'Fujairah',
 ];
 
-type Access = 'loading' | 'signedOut' | 'none' | 'admin' | 'owner';
+type Access = 'loading' | 'signedOut' | 'none' | 'secondStep' | 'admin' | 'owner';
 
 export function App({ api }: { api: AdminApi }) {
   const [access, setAccess] = useState<Access>('loading');
+  const [step, setStep] = useState<Exclude<SecondStep, { needed: 'none' }>>();
 
   const check = useCallback(async () => {
     try {
       if (!(await api.hasSession())) return setAccess('signedOut');
       // This only picks the view. The database checks rights on every call.
-      if (await api.isAdmin()) return setAccess('admin');
-      setAccess((await api.isOwner()) ? 'owner' : 'none');
+      const role = (await api.isAdmin()) ? 'admin' : (await api.isOwner()) ? 'owner' : 'none';
+      if (role === 'none') return setAccess(role);
+      const second = await api.secondStep();
+      if (second.needed === 'none') return setAccess(role);
+      setStep(second);
+      setAccess('secondStep');
     } catch {
       setAccess('signedOut');
     }
@@ -46,11 +59,17 @@ export function App({ api }: { api: AdminApi }) {
   return (
     <main>
       <header>
-        <h1>{access === 'owner' ? 'Your gym visits' : 'Gym administration'}</h1>
+        <h1>
+          {access === 'owner' && 'Your gym visits'}
+          {access === 'admin' && 'Gym administration'}
+          {access === 'secondStep' && 'Two-step sign-in'}
+          {access === 'none' && 'Gym dashboard'}
+        </h1>
         <button type="button" onClick={signOut}>
           Sign out
         </button>
       </header>
+      {access === 'secondStep' && step && <TwoStep api={api} step={step} onDone={check} />}
       {access === 'admin' && <Sections api={api} />}
       {access === 'owner' && <Owner api={api} />}
       {access === 'none' && <p>This account is not an administrator or a gym owner.</p>}
