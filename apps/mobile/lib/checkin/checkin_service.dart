@@ -94,6 +94,7 @@ abstract class CheckInService {
     required String code,
     required String locationId,
     required VerificationMethod method,
+    required String attemptId,
   });
 
   /// Sends a saved visit. Returns the server's answer. Throws [NoConnection].
@@ -149,11 +150,13 @@ class SupabaseCheckInService implements CheckInService {
     required String code,
     required String locationId,
     required VerificationMethod method,
+    required String attemptId,
   }) async {
     final rows = await _reach(() async => await _client.rpc('redeem_access_token', params: {
           'p_code': code,
           'p_location': locationId,
           'p_method': method.wireName,
+          'p_attempt_id': attemptId,
         })) as List<dynamic>;
     final row = rows.first as Map<String, dynamic>;
     return RedeemResult(row['result'] as String, memberName: row['member_name'] as String?);

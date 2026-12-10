@@ -54,12 +54,13 @@ class OfflineDesk {
     required String locationId,
     required VerificationMethod method,
     required DateTime seenAt,
+    required String id,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final visits = _read(prefs);
     if (visits.any((v) => v.code == code)) throw CodeAlreadySaved();
     visits.add(PendingVisit(
-      id: _newId(),
+      id: id,
       code: code,
       locationId: locationId,
       method: method,
@@ -133,8 +134,9 @@ class OfflineDesk {
   }
 }
 
-/// A random version 4 UUID, so a resend is recognised by the server.
-String _newId() {
+/// A random version 4 UUID for one check-in attempt. The server uses it to
+/// recognise a resend, including after a reply was lost.
+String newAttemptId() {
   final random = Random.secure();
   final bytes = List<int>.generate(16, (_) => random.nextInt(256));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
