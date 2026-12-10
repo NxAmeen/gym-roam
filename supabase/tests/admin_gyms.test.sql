@@ -16,7 +16,7 @@ select ok(not has_function_privilege('anon', 'public.admin_add_partner(text)', '
   'anon cannot add a gym business');
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000000bb","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000000bb","role":"authenticated","aal":"aal2"}', true);
 
 -- 2-13. A member is not an administrator and can do none of it.
 select is(public.am_i_admin(), false, 'a member is not an admin');
@@ -44,7 +44,7 @@ select throws_ok($$select legal_name from public.partners$$,
   '42501', null, 'a member still cannot read businesses');
 
 -- 14. The administrator is recognised.
-select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000000aa","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000000aa","role":"authenticated","aal":"aal2"}', true);
 select is(public.am_i_admin(), true, 'an admin is recognised');
 
 -- 15-16. A new business starts as pending, and needs a name.

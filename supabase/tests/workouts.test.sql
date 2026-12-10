@@ -34,7 +34,7 @@ select ok(not has_function_privilege('anon', 'public.admin_add_workout(text, tex
   'anon cannot add a workout');
 
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000a","role":"authenticated","aal":"aal2"}', true);
 
 -- 4-6. A member sees approved workouts and their exercises only.
 select results_eq(
@@ -80,14 +80,14 @@ select throws_ok($$select public.admin_set_workout_status('d1000000-0000-0000-00
   '42501', 'not_admin', 'a member cannot approve a workout');
 
 -- 16-17. Another member cannot see A's history.
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000c","role":"authenticated","aal":"aal2"}', true);
 select is((select count(*)::int from public.workout_logs), 0,
   'a member cannot read another member''s logs');
 select is((select count(*)::int from public.my_workout_history()), 0,
   'another member''s history is empty');
 
 -- 18-20. Without a membership: no workouts and no logging.
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000b","role":"authenticated","aal":"aal2"}', true);
 select is((select count(*)::int from public.workouts), 0,
   'without a membership no workouts are visible');
 select is((select count(*)::int from public.workout_exercises), 0,
@@ -100,14 +100,14 @@ reset role;
 update public.subscriptions set status = 'lapsed'
   where member_id = 'd0000000-0000-0000-0000-00000000000a';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000a","role":"authenticated","aal":"aal2"}', true);
 select is((select count(*)::int from public.workouts), 0,
   'a lapsed member sees no workouts');
 select is((select count(*)::int from public.my_workout_history()), 1,
   'a lapsed member still sees their history');
 
 -- 23-28. The administrator adds a workout; it starts pending.
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000d","role":"authenticated","aal":"aal2"}', true);
 select set_config('test.workout', public.admin_add_workout(
   '  New Workout  ', 'intermediate', 40, 'Cardio', 'own',
   '[{"name":"Row","sets":4,"reps":"2 minutes"},{"name":"Burpee","sets":3,"reps":"12"}]')::text, true);
@@ -133,15 +133,15 @@ select throws_ok($$select public.admin_set_workout_status(gen_random_uuid(), 'ap
 select public.admin_set_workout_status(current_setting('test.workout')::uuid, 'approved');
 
 -- 29. Approved, a member sees it.
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000c","role":"authenticated","aal":"aal2"}', true);
 select is(
   (select count(*)::int from public.workouts where id = current_setting('test.workout')::uuid),
   1, 'an approved workout is visible');
 
 -- 30. Hidden again, they do not.
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000d","role":"authenticated","aal":"aal2"}', true);
 select public.admin_set_workout_status(current_setting('test.workout')::uuid, 'hidden');
-select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"d0000000-0000-0000-0000-00000000000c","role":"authenticated","aal":"aal2"}', true);
 select is(
   (select count(*)::int from public.workouts where id = current_setting('test.workout')::uuid),
   0, 'a hidden workout disappears');
