@@ -38,6 +38,9 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     setPartnerStatus: vi.fn(async () => {}),
     addLocation: vi.fn(async () => {}),
     setLocationStatus: vi.fn(async () => {}),
+    listWorkouts: vi.fn(async () => []),
+    addWorkout: vi.fn(async () => {}),
+    setWorkoutStatus: vi.fn(async () => {}),
     ...overrides,
   };
 }

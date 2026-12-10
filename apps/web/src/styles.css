@@ -76,3 +76,26 @@ li {
 [role='alert'] {
   color: #ba1a1a;
 }
+
+nav {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+nav button:not([aria-current]) {
+  background: #cce8e2;
+  color: #171d1c;
+}
+
+fieldset {
+  display: grid;
+  gap: 0.35rem;
+  border: 1px solid #d5ddda;
+  border-radius: 0.5rem;
+}
+
+ol li {
+  display: list-item;
+  list-style: decimal inside;
+}
