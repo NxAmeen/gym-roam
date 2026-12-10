@@ -7,6 +7,7 @@ import 'checkin/checkin_service.dart';
 import 'config.dart';
 import 'gyms/gym_service.dart';
 import 'home/home_screen.dart';
+import 'membership/membership_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,7 @@ Future<void> main() async {
     authService: SupabaseAuthService(client),
     gymService: SupabaseGymService(client),
     checkInService: SupabaseCheckInService(client),
+    membershipService: SupabaseMembershipService(client),
     authChanges: client.auth.onAuthStateChange.map((state) => state.session != null),
     initiallySignedIn: client.auth.currentSession != null,
   ));
@@ -38,6 +40,7 @@ class GymApp extends StatelessWidget {
     required this.authService,
     required this.gymService,
     required this.checkInService,
+    required this.membershipService,
     required this.authChanges,
     required this.initiallySignedIn,
   });
@@ -45,6 +48,7 @@ class GymApp extends StatelessWidget {
   final AuthService authService;
   final GymService gymService;
   final CheckInService checkInService;
+  final MembershipService membershipService;
   final Stream<bool> authChanges;
   final bool initiallySignedIn;
 
@@ -63,6 +67,7 @@ class GymApp extends StatelessWidget {
                   authService: authService,
                   gymService: gymService,
                   checkInService: checkInService,
+                  membershipService: membershipService,
                 )
               : SignInScreen(authService: authService);
         },

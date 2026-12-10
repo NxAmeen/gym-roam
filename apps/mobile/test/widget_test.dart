@@ -13,7 +13,7 @@ void main() {
 
     await tester.pumpWidget(GymApp(
       authService: FakeAuthService(),
-      gymService: FakeGymService(),
+      gymService: FakeGymService(), membershipService: FakeMembershipService(),
       checkInService: FakeCheckInService(),
       authChanges: controller.stream,
       initiallySignedIn: false,
@@ -29,7 +29,7 @@ void main() {
 
     await tester.pumpWidget(GymApp(
       authService: FakeAuthService(profile: {'full_name': 'Member A'}),
-      gymService: FakeGymService(),
+      gymService: FakeGymService(), membershipService: FakeMembershipService(),
       checkInService: FakeCheckInService(),
       authChanges: controller.stream,
       initiallySignedIn: false,
@@ -48,7 +48,7 @@ void main() {
 
     await tester.pumpWidget(GymApp(
       authService: FakeAuthService(profile: null),
-      gymService: FakeGymService(),
+      gymService: FakeGymService(), membershipService: FakeMembershipService(),
       checkInService: FakeCheckInService(),
       authChanges: controller.stream,
       initiallySignedIn: true,
