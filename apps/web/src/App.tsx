@@ -9,6 +9,7 @@ import type {
   SecondStep,
 } from './api';
 import { Field } from './Field';
+import { Flagged } from './Flagged';
 import { Owner } from './Owner';
 import { TwoStep } from './TwoStep';
 import { Workouts } from './Workouts';
@@ -77,12 +78,14 @@ export function App({ api }: { api: AdminApi }) {
   );
 }
 
+const sections = ['Gyms', 'Workouts', 'Flagged visits'] as const;
+
 function Sections({ api }: { api: AdminApi }) {
-  const [section, setSection] = useState<'Gyms' | 'Workouts'>('Gyms');
+  const [section, setSection] = useState<(typeof sections)[number]>('Gyms');
   return (
     <>
       <nav>
-        {(['Gyms', 'Workouts'] as const).map((name) => (
+        {sections.map((name) => (
           <button
             key={name}
             type="button"
@@ -93,7 +96,9 @@ function Sections({ api }: { api: AdminApi }) {
           </button>
         ))}
       </nav>
-      {section === 'Gyms' ? <Gyms api={api} /> : <Workouts api={api} />}
+      {section === 'Gyms' && <Gyms api={api} />}
+      {section === 'Workouts' && <Workouts api={api} />}
+      {section === 'Flagged visits' && <Flagged api={api} />}
     </>
   );
 }

@@ -86,6 +86,16 @@ export interface Setup {
   secret: string;
 }
 
+/** An offline check-in that failed the server's check. No member details. */
+export interface FlaggedVisit {
+  id: string;
+  partnerName: string;
+  gymName: string;
+  staffEmail: string | null;
+  seenAt: string;
+  reason: string;
+}
+
 /** What the screens need. Tests replace it with a fake. */
 export interface AdminApi {
   hasSession(): Promise<boolean>;
@@ -112,6 +122,7 @@ export interface AdminApi {
   listOwners(): Promise<OwnerAccount[]>;
   addOwner(partnerId: string, email: string): Promise<void>;
   removeOwner(partnerId: string, userId: string): Promise<void>;
+  listFlaggedVisits(): Promise<FlaggedVisit[]>;
 }
 
 // The database checks admin rights on every call. The page is not trusted.
@@ -262,6 +273,17 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async removeOwner(partnerId, userId) {
       await call('admin_remove_owner', { p_partner: partnerId, p_user: userId });
+    },
+    async listFlaggedVisits() {
+      const rows = await call<Row[]>('admin_list_offline_rejections');
+      return rows.map((row) => ({
+        id: row.id!,
+        partnerName: row.partner_name!,
+        gymName: row.gym_name!,
+        staffEmail: row.staff_email,
+        seenAt: row.seen_at!,
+        reason: row.reason!,
+      }));
     },
     async listWorkouts() {
       const rows = await call<(Omit<Workout, 'durationMin'> & { duration_min: number })[]>(
