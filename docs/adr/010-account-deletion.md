@@ -6,6 +6,7 @@
 - A member asks for deletion in the app and has 10 days to cancel. The account works as normal during that time.
 - After 10 days a daily job removes the login and erases name, email, phone and Emirate. An active subscription is ended.
 - Visit and subscription records stay, so partner payouts can still be reproduced.
+- Workout history is erased. It counts as health data and no payout depends on it.
 - The login system's own log keeps its entries, without the member's email or network address.
 
 ## Why
