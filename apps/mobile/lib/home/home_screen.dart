@@ -4,8 +4,11 @@ import '../auth/auth_service.dart';
 import '../checkin/checkin_service.dart';
 import '../checkin/member_code_screen.dart';
 import '../checkin/staff_checkin_screen.dart';
+import '../format.dart';
 import '../gyms/gym_service.dart';
 import '../gyms/gyms_screen.dart';
+import '../membership/membership_screen.dart';
+import '../membership/membership_service.dart';
 import '../profile/profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -14,11 +17,13 @@ class HomeScreen extends StatefulWidget {
     required this.authService,
     required this.gymService,
     required this.checkInService,
+    required this.membershipService,
   });
 
   final AuthService authService;
   final GymService gymService;
   final CheckInService checkInService;
+  final MembershipService membershipService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -64,18 +69,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  static const _months = [
-    'January', 'February', 'March', 'April', 'May', 'June', 'July',
-    'August', 'September', 'October', 'November', 'December', //
-  ];
-
   /// The notice shown while deletion is pending, or null if none is.
   Widget? _deletionNotice(Map<String, dynamic> profile) {
     final requested = DateTime.tryParse(
       (profile['deletion_requested_at'] as String?) ?? '',
     );
     if (requested == null) return null;
-    final due = requested.add(const Duration(days: 10)).toLocal();
+    final due = requested.add(const Duration(days: 10));
     return Card(
       margin: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Padding(
@@ -84,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(
               'Your account will be deleted on '
-              '${due.day} ${_months[due.month - 1]} ${due.year}.',
+              '${formatDate(due)}.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
@@ -161,6 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       );
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => _open(
+                      MembershipScreen(
+                        membershipService: widget.membershipService,
+                      ),
+                    ),
+                    child: const Text('My membership'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(

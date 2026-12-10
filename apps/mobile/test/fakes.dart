@@ -1,5 +1,20 @@
 import 'package:gym_mobile/auth/auth_service.dart';
 import 'package:gym_mobile/gyms/gym_service.dart';
+import 'package:gym_mobile/membership/membership_service.dart';
+
+/// A fake membership for widget tests.
+class FakeMembershipService implements MembershipService {
+  FakeMembershipService({this.membership = const Membership(isMember: false), this.error});
+
+  final Membership membership;
+  final Object? error;
+
+  @override
+  Future<Membership> load() async {
+    if (error != null) throw error!;
+    return membership;
+  }
+}
 
 /// A fake gym list for widget tests.
 class FakeGymService implements GymService {
