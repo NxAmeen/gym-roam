@@ -26,9 +26,27 @@ single-use access token.
   transaction, existing CI tests it, and no service key is needed.
 - Short code first: it needs no new packages. QR display and scanning follow.
 
+## Offline check-in (added 2026-12-10)
+
+- Only the gym desk may be offline. The member's phone still needs a
+  connection to get a code.
+- Without a connection the desk saves the code, the time it saw it and a
+  save id, and staff let the member in. Staff do not see the member's name.
+- When the connection is back, the desk sends each save. The server checks the
+  code as it was when the desk saw it: unused, within its 60 seconds, not the
+  staff member's own, and a membership active at that time.
+- Only the gap between the seen time and the sent time is used, so a wrong
+  phone clock does not matter.
+- Valid saves become normal visits at the seen time. Failed saves go to
+  `offline_rejections` for administrators, with no member or code, and are
+  never counted. Who pays for them is decided with payouts (ADR-006).
+- Saves older than 24 hours are flagged. Ten wrong saved codes in an hour
+  block that staff account for a while. Sending the same save again gives the
+  first answer.
+
 ## Not decided or not built
 
-- Offline check-in. Check-in needs a connection for now (R-01 stays open).
+- Member's phone without a connection: not built.
 - Visit limits and repeat visits on the same day. These affect payouts and
   belong with ADR-006.
 - Plans, prices, payments and grace periods.
