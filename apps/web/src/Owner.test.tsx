@@ -54,6 +54,7 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     listOwners: vi.fn(async () => [{ partnerId: 'p1', userId: 'u1', email: 'o@example.test' }]),
     addOwner: vi.fn(async () => {}),
     removeOwner: vi.fn(async () => {}),
+    listFlaggedVisits: vi.fn(async () => []),
     ...overrides,
   };
 }

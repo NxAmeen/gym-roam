@@ -1,0 +1,122 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { AdminApi, FlaggedVisit } from './api';
+import { App } from './App';
+
+afterEach(cleanup);
+
+const flagged: FlaggedVisit = {
+  id: 'f1',
+  partnerName: 'Test Partner',
+  gymName: 'Marina Branch',
+  staffEmail: 'desk@example.test',
+  // 20:30 UTC is just after midnight the next day in the UAE.
+  seenAt: '2026-12-10T20:30:00+00:00',
+  reason: 'no_active_subscription',
+};
+
+function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
+  return {
+    hasSession: vi.fn(async () => true),
+    signIn: vi.fn(async () => {}),
+    signOut: vi.fn(async () => {}),
+    secondStep: vi.fn(async () => ({ needed: 'none' as const })),
+    startSetup: vi.fn(async () => ({ factorId: 'f', qrCode: '', secret: '' })),
+    verifyCode: vi.fn(async () => {}),
+    isAdmin: vi.fn(async () => true),
+    listPartners: vi.fn(async () => []),
+    listLocations: vi.fn(async () => []),
+    addPartner: vi.fn(async () => {}),
+    saveDetails: vi.fn(async () => {}),
+    setPartnerStatus: vi.fn(async () => {}),
+    addLocation: vi.fn(async () => {}),
+    setLocationStatus: vi.fn(async () => {}),
+    listWorkouts: vi.fn(async () => []),
+    addWorkout: vi.fn(async () => {}),
+    setWorkoutStatus: vi.fn(async () => {}),
+    isOwner: vi.fn(async () => false),
+    ownerLocations: vi.fn(async () => []),
+    visitCounts: vi.fn(async () => []),
+    visitTimes: vi.fn(async () => []),
+    listOwners: vi.fn(async () => []),
+    addOwner: vi.fn(async () => {}),
+    removeOwner: vi.fn(async () => {}),
+    listFlaggedVisits: vi.fn(async () => [flagged]),
+    ...overrides,
+  };
+}
+
+async function openFlagged(api: AdminApi) {
+  render(<App api={api} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Flagged visits' }));
+}
+
+describe('flagged visits', () => {
+  it('shows the gym, staff, UAE time and reason', async () => {
+    await openFlagged(fakeApi());
+
+    const row = within((await screen.findByText('Marina Branch, Test Partner')).closest('tr')!);
+    expect(row.getByText('11 Dec 2026, 00:30')).toBeTruthy();
+    expect(row.getByText('desk@example.test')).toBeTruthy();
+    expect(row.getByText('No active membership')).toBeTruthy();
+  });
+
+  it('explains each reason in plain words', async () => {
+    const reasons = {
+      invalid_code: 'Code not recognised',
+      expired: 'Code had expired',
+      already_used: 'Code already used',
+      too_old: 'Sent more than 24 hours late',
+      own_code: "Staff member's own code",
+      location_unavailable: 'Gym could not admit members',
+    };
+    await openFlagged(
+      fakeApi({
+        listFlaggedVisits: vi.fn(async () =>
+          Object.keys(reasons).map((reason) => ({ ...flagged, id: reason, reason })),
+        ),
+      }),
+    );
+
+    for (const words of Object.values(reasons)) {
+      expect(await screen.findByText(words)).toBeTruthy();
+    }
+  });
+
+  it('copes with a staff account that no longer exists', async () => {
+    await openFlagged(
+      fakeApi({ listFlaggedVisits: vi.fn(async () => [{ ...flagged, staffEmail: null }]) }),
+    );
+
+    expect(await screen.findByText('Account removed')).toBeTruthy();
+  });
+
+  it('says when there are none', async () => {
+    await openFlagged(fakeApi({ listFlaggedVisits: vi.fn(async () => []) }));
+
+    expect(await screen.findByText('No flagged visits.')).toBeTruthy();
+  });
+
+  it('says when they cannot be loaded, without details', async () => {
+    await openFlagged(
+      fakeApi({
+        listFlaggedVisits: vi.fn(async () => {
+          throw new Error('permission denied for table offline_rejections');
+        }),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Could not load flagged visits.');
+  });
+
+  it('is not offered to gym owners', async () => {
+    const api = fakeApi({ isAdmin: vi.fn(async () => false), isOwner: vi.fn(async () => true) });
+    render(<App api={api} />);
+
+    await screen.findByRole('heading', { name: 'Your gym visits' });
+    expect(screen.queryByRole('button', { name: 'Flagged visits' })).toBeNull();
+    expect(api.listFlaggedVisits).not.toHaveBeenCalled();
+  });
+});
