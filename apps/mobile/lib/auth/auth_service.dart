@@ -5,6 +5,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 abstract class AuthService {
   Future<void> signIn({required String email, required String password});
 
+  /// Creates an account and signs in. The database saves the name, Emirate and
+  /// consent version into the member's own row.
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String? fullName,
+    required String? emirate,
+    required String consentVersion,
+  });
+
   Future<void> signOut();
 
   /// The signed-in member's own profile row, or null if none exists yet.
@@ -23,6 +33,25 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> signIn({required String email, required String password}) async {
     await _client.auth.signInWithPassword(email: email, password: password);
+  }
+
+  @override
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String? fullName,
+    required String? emirate,
+    required String consentVersion,
+  }) async {
+    await _client.auth.signUp(
+      email: email,
+      password: password,
+      data: {
+        'full_name': ?fullName,
+        'emirate_of_residence': ?emirate,
+        'consent_version': consentVersion,
+      },
+    );
   }
 
   @override

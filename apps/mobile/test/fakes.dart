@@ -22,9 +22,18 @@ class FakeGymService implements GymService {
 
 /// A fake backend for widget tests. It never touches the network.
 class FakeAuthService implements AuthService {
-  FakeAuthService({this.signInError, this.profile, this.profileError, this.updateError});
+  FakeAuthService({
+    this.signInError,
+    this.signUpError,
+    this.profile,
+    this.profileError,
+    this.updateError,
+  });
 
   final Object? signInError;
+  final Object? signUpError;
+  int signUpCalls = 0;
+  String? lastConsentVersion;
   Map<String, dynamic>? profile;
   final Object? profileError;
   final Object? updateError;
@@ -43,6 +52,23 @@ class FakeAuthService implements AuthService {
     lastEmail = email;
     lastPassword = password;
     if (signInError != null) throw signInError!;
+  }
+
+  @override
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String? fullName,
+    required String? emirate,
+    required String consentVersion,
+  }) async {
+    signUpCalls++;
+    lastEmail = email;
+    lastPassword = password;
+    lastFullName = fullName;
+    lastEmirate = emirate;
+    lastConsentVersion = consentVersion;
+    if (signUpError != null) throw signUpError!;
   }
 
   @override
