@@ -38,6 +38,7 @@ dependencies:
   supabase_flutter: ^2.18.4
   mobile_scanner: 7.5.0
   pretty_qr_code: 3.6.0
+  shared_preferences: 2.5.6
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'checkin_service.dart';
+import 'offline_desk.dart';
 import 'qr_scan_screen.dart';
 
 /// The shape of a check-in code. Other QR codes are not sent to the server, so
@@ -18,6 +19,8 @@ const _refusals = {
   'not_staff': 'You are not staff at this gym.',
 };
 
+enum _Outcome { admitted, saved, refused }
+
 /// Where gym staff type a member's code to admit them.
 class StaffCheckInScreen extends StatefulWidget {
   const StaffCheckInScreen({
@@ -25,6 +28,7 @@ class StaffCheckInScreen extends StatefulWidget {
     required this.checkInService,
     required this.locations,
     this.scanCode = scanQrCode,
+    this.now = DateTime.now,
   }) : assert(locations.length > 0);
 
   final CheckInService checkInService;
@@ -32,6 +36,9 @@ class StaffCheckInScreen extends StatefulWidget {
 
   /// Reads a QR code with the camera. Replaced in tests.
   final Future<String?> Function(BuildContext context) scanCode;
+
+  /// The phone's clock. Replaced in tests.
+  final DateTime Function() now;
 
   @override
   State<StaffCheckInScreen> createState() => _StaffCheckInScreenState();
@@ -41,8 +48,84 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   final _codeController = TextEditingController();
   late String _locationId = widget.locations.first.id;
   String? _message;
-  bool _admitted = false;
+  _Outcome _outcome = _Outcome.refused;
   bool _busy = false;
+  late final _desk = OfflineDesk(widget.checkInService, now: widget.now);
+  int _waiting = 0;
+  String? _sendMessage;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _send(quiet: true);
+  }
+
+  Future<void> _refreshWaiting() async {
+    try {
+      final waiting = await _desk.pendingCount();
+      if (mounted) setState(() => _waiting = waiting);
+    } catch (_) {
+      // Phone storage is unavailable; saving reports that when it matters.
+    }
+  }
+
+  /// Sends saved visits. When [quiet], says nothing if none could be sent.
+  Future<void> _send({bool quiet = false}) async {
+    if (_sending) return;
+    _sending = true;
+    if (!quiet) {
+      setState(() {
+        _sendMessage = null;
+        // "Not yet confirmed" would be out of date once it has been sent.
+        if (_outcome == _Outcome.saved) _message = null;
+      });
+    }
+    String? message;
+    try {
+      final summary = await _desk.send();
+      if (summary.sent > 0) {
+        message = summary.flagged > 0
+            ? 'Sent ${summary.sent}. ${summary.flagged} flagged for review.'
+            : 'Sent ${summary.sent}.';
+      } else if (!quiet && summary.noConnection) {
+        message = 'Still no connection.';
+      } else if (!quiet && summary.refused) {
+        message = 'Could not send yet. Try again later.';
+      }
+    } catch (_) {
+      if (!quiet) message = 'Could not send yet. Try again later.';
+    }
+    _sending = false;
+    if (!mounted) return;
+    setState(() => _sendMessage = message);
+    await _refreshWaiting();
+  }
+
+  /// Keeps a code to send later. Only a server check shows "Admitted".
+  Future<(_Outcome, String)> _saveForLater(
+    String code,
+    VerificationMethod method,
+    DateTime seenAt,
+  ) async {
+    final clean = code.replaceAll(RegExp('[^A-Za-z0-9]'), '').toUpperCase();
+    if (!_codePattern.hasMatch(clean)) {
+      return (_Outcome.refused, 'That is not a check-in code.');
+    }
+    try {
+      await _desk.save(
+        code: clean,
+        locationId: _locationId,
+        method: method,
+        seenAt: seenAt,
+      );
+    } on CodeAlreadySaved {
+      return (_Outcome.refused, 'This code is already saved. Ask for a new one.');
+    } catch (_) {
+      return (_Outcome.refused, 'No connection, and the code could not be saved.');
+    }
+    return (_Outcome.saved, 'Saved, not yet confirmed. Let them in.');
+  }
 
   @override
   void dispose() {
@@ -61,7 +144,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     if (scanned == null || !mounted) return;
     if (!_codePattern.hasMatch(scanned)) {
       setState(() {
-        _admitted = false;
+        _outcome = _Outcome.refused;
         _message = 'That is not a check-in code.';
       });
       return;
@@ -74,10 +157,12 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     setState(() {
       _busy = true;
       _message = null;
-      _admitted = false;
+      _sendMessage = null;
     });
 
-    var admitted = false;
+    // Taken now: a request with no connection can take a while to give up.
+    final seenAt = widget.now();
+    var outcome = _Outcome.refused;
     String message;
     try {
       final answer = await widget.checkInService.redeem(
@@ -86,10 +171,12 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
         method: method,
       );
       // Only the server's explicit "admitted" lets anyone in.
-      admitted = answer.result == 'admitted';
-      message = admitted
+      if (answer.result == 'admitted') outcome = _Outcome.admitted;
+      message = outcome == _Outcome.admitted
           ? 'Admitted: ${answer.memberName ?? 'name not set'}'
           : _refusals[answer.result] ?? 'Not admitted.';
+    } on NoConnection {
+      (outcome, message) = await _saveForLater(code, method, seenAt);
     } catch (_) {
       message = 'Could not check the code. Try again.';
     }
@@ -97,10 +184,13 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _admitted = admitted;
+      _outcome = outcome;
       _message = message;
-      if (admitted) _codeController.clear();
+      if (outcome != _Outcome.refused) _codeController.clear();
     });
+    if (outcome == _Outcome.saved) await _refreshWaiting();
+    // The connection works, so this is a good time to send what is waiting.
+    if (outcome == _Outcome.admitted) await _send(quiet: true);
   }
 
   @override
@@ -147,8 +237,24 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
               style: Theme.of(context)
                   .textTheme
                   .titleLarge
-                  ?.copyWith(color: _admitted ? colors.primary : colors.error),
+                  ?.copyWith(
+                    color: switch (_outcome) {
+                      _Outcome.admitted => colors.primary,
+                      _Outcome.saved => colors.tertiary,
+                      _Outcome.refused => colors.error,
+                    },
+                  ),
             ),
+          if (_waiting > 0) ...[
+            const SizedBox(height: 24),
+            Text('$_waiting waiting to send', textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: _send, child: const Text('Send now')),
+          ],
+          if (_sendMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(_sendMessage!, textAlign: TextAlign.center),
+          ],
         ],
       ),
     );
