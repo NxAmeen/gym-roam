@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_service.dart';
 import '../emirates.dart';
+import 'my_data_screen.dart';
 
 /// Lets a member edit their own name and Emirate. Both are optional.
 /// Pops with true after a successful save.
@@ -160,8 +161,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onPressed: _saving ? null : _save,
           child: const Text('Save'),
         ),
+        const SizedBox(height: 32),
+        OutlinedButton(
+          onPressed: _saving
+              ? null
+              : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MyDataScreen(authService: widget.authService),
+                    ),
+                  ),
+          child: const Text('Get a copy of my data'),
+        ),
         if (!_deletionPending) ...[
-          const SizedBox(height: 32),
+          const SizedBox(height: 12),
           TextButton(
             onPressed: _saving ? null : _deleteAccount,
             style: TextButton.styleFrom(

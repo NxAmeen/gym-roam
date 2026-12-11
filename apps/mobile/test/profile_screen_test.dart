@@ -15,6 +15,21 @@ Finder get nameField => find.widgetWithText(TextFormField, 'Name');
 Finder get saveButton => find.widgetWithText(FilledButton, 'Save');
 
 void main() {
+  testWidgets('offers a copy of the data, even while deletion is pending', (tester) async {
+    await pumpProfile(
+      tester,
+      FakeAuthService(
+        profile: {'deletion_requested_at': '2026-12-10T12:00:00Z'},
+        dataError: Exception('offline'),
+      ),
+    );
+
+    await tester.tap(find.text('Get a copy of my data'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My data'), findsOneWidget);
+  });
+
   testWidgets('shows the saved name and Emirate', (tester) async {
     await pumpProfile(
       tester,
