@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { AdminApi, SettlementPartner, SettlementRun } from './api';
 import { Field } from './Field';
+import { aed } from './money';
 
 // The month before this one on the UAE clock, as "2026-01".
 function lastMonth(): string {
@@ -16,9 +17,6 @@ function lastMonth(): string {
   const previous = new Date(Date.UTC(year, month - 2, 1));
   return previous.toISOString().slice(0, 7);
 }
-
-const aed = (amount: number) =>
-  `AED ${amount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function messageFor(error: unknown): string {
   const code = (error as { message?: string })?.message;

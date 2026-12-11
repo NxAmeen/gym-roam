@@ -37,6 +37,7 @@ function fakeApi(step: SecondStep, overrides: Partial<AdminApi> = {}): AdminApi 
     settlementPartners: vi.fn(async () => []),
     calculateSettlement: vi.fn(async () => {}),
     approveSettlement: vi.fn(async () => {}),
+    ownerStatements: vi.fn(async () => []),
     setWorkoutStatus: vi.fn(async () => {}),
     isOwner: vi.fn(async () => false),
     ownerLocations: vi.fn(async () => []),
