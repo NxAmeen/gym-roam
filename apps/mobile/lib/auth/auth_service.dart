@@ -22,6 +22,9 @@ abstract class AuthService {
 
   Future<void> cancelAccountDeletion();
 
+  /// Everything held about the signed-in member, as the database returns it.
+  Future<Map<String, dynamic>> myData();
+
   /// The signed-in member's own profile row, or null if none exists yet.
   /// Row-level security limits the query to that member's row.
   Future<Map<String, dynamic>?> loadOwnProfile();
@@ -71,6 +74,9 @@ class SupabaseAuthService implements AuthService {
   Future<void> cancelAccountDeletion() async {
     await _client.rpc<dynamic>('cancel_account_deletion');
   }
+
+  @override
+  Future<Map<String, dynamic>> myData() => _client.rpc<Map<String, dynamic>>('my_data');
 
   @override
   Future<Map<String, dynamic>?> loadOwnProfile() async {

@@ -45,7 +45,18 @@ class FakeAuthService implements AuthService {
     this.profileError,
     this.updateError,
     this.deletionError,
+    this.data,
+    this.dataError,
   });
+
+  Map<String, dynamic>? data;
+  Object? dataError;
+
+  @override
+  Future<Map<String, dynamic>> myData() async {
+    if (dataError != null) throw dataError!;
+    return data!;
+  }
 
   final Object? deletionError;
   int deletionRequests = 0;
