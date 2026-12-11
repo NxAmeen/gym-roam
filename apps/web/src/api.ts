@@ -116,6 +116,17 @@ export interface SettlementPartner {
   netAmount: number;
 }
 
+/** One branch's share of an approved month, as its owner sees it. */
+export interface StatementLine {
+  month: string;
+  sharePercent: number;
+  partnerName: string;
+  locationId: string;
+  branchName: string;
+  paidVisits: number;
+  amount: number;
+}
+
 /** What the screens need. Tests replace it with a fake. */
 export interface AdminApi {
   hasSession(): Promise<boolean>;
@@ -140,6 +151,7 @@ export interface AdminApi {
   ownerLocations(): Promise<OwnerLocation[]>;
   visitCounts(from: string, to: string): Promise<VisitCount[]>;
   visitTimes(locationId: string, day: string): Promise<string[]>;
+  ownerStatements(): Promise<StatementLine[]>;
   listOwners(): Promise<OwnerAccount[]>;
   addOwner(partnerId: string, email: string): Promise<void>;
   removeOwner(partnerId: string, userId: string): Promise<void>;
@@ -298,6 +310,28 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         p_day: day,
       });
       return rows.map((row) => row.checked_in_at);
+    },
+    async ownerStatements() {
+      const rows = await call<
+        {
+          month: string;
+          gym_share_percent: number;
+          partner_name: string;
+          gym_location_id: string;
+          branch_name: string;
+          paid_visits: number;
+          amount: number;
+        }[]
+      >('owner_statements');
+      return rows.map((row) => ({
+        month: row.month,
+        sharePercent: row.gym_share_percent,
+        partnerName: row.partner_name,
+        locationId: row.gym_location_id,
+        branchName: row.branch_name,
+        paidVisits: row.paid_visits,
+        amount: row.amount,
+      }));
     },
     async listOwners() {
       const rows = await call<Row[]>('admin_list_owners');

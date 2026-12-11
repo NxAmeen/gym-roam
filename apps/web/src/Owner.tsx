@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import type { AdminApi, OwnerLocation, VisitCount } from './api';
 import { Field } from './Field';
+import { OwnerStatements } from './OwnerStatements';
 
 const rangeProblem = 'Choose an end date after the start, at most 92 days apart.';
 
@@ -136,6 +137,8 @@ export function Owner({ api }: { api: AdminApi }) {
           </>
         )}
       </section>
+
+      <OwnerStatements api={api} />
     </>
   );
 }

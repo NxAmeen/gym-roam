@@ -58,6 +58,7 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     ]),
     calculateSettlement: vi.fn(async () => {}),
     approveSettlement: vi.fn(async () => {}),
+    ownerStatements: vi.fn(async () => []),
     ...overrides,
   };
 }
