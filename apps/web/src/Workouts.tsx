@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import type { AdminApi, Workout } from './api';
 import { Field } from './Field';
@@ -31,6 +31,9 @@ export function Workouts({ api }: { api: AdminApi }) {
   const [problem, setProblem] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [rows, setRows] = useState<Row[]>([emptyRow]);
+  // The workout being edited. Without one, the form adds a new workout.
+  const [editingId, setEditingId] = useState<string>();
+  const formRef = useRef<HTMLFormElement>(null);
   const levelId = useId();
   const sourceId = useId();
 
@@ -66,22 +69,41 @@ export function Workouts({ api }: { api: AdminApi }) {
   const setRow = (index: number, key: keyof Row) => (value: string) =>
     setRows(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
 
+  const clear = () => {
+    setForm(emptyForm);
+    setRows([emptyRow]);
+    setEditingId(undefined);
+  };
+
+  const edit = (workout: Workout) => {
+    setProblem('');
+    setEditingId(workout.id);
+    setForm({
+      title: workout.title,
+      level: workout.level,
+      minutes: String(workout.durationMin),
+      category: workout.category,
+      source: workout.source,
+    });
+    setRows(workout.exercises.map((exercise) => ({ ...exercise, sets: String(exercise.sets) })));
+    // The form is above the list, so bring it into view.
+    formRef.current?.scrollIntoView?.();
+  };
+
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    const workout = {
+      title: form.title,
+      level: form.level,
+      durationMin: Number(form.minutes),
+      category: form.category,
+      source: form.source,
+      exercises: rows.map((row) => ({ ...row, sets: Number(row.sets) })),
+    };
     const saved = await run(() =>
-      api.addWorkout({
-        title: form.title,
-        level: form.level,
-        durationMin: Number(form.minutes),
-        category: form.category,
-        source: form.source,
-        exercises: rows.map((row) => ({ ...row, sets: Number(row.sets) })),
-      }),
+      editingId ? api.updateWorkout(editingId, workout) : api.addWorkout(workout),
     );
-    if (saved) {
-      setForm(emptyForm);
-      setRows([emptyRow]);
-    }
+    if (saved) clear();
   };
 
   return (
@@ -91,7 +113,10 @@ export function Workouts({ api }: { api: AdminApi }) {
           {problem}
         </p>
       )}
-      <form onSubmit={save}>
+      <form onSubmit={save} ref={formRef}>
+        {editingId && (
+          <p>Saving sends this workout back to pending until you approve it again.</p>
+        )}
         <Field
           label="Title"
           value={form.title}
@@ -169,7 +194,18 @@ export function Workouts({ api }: { api: AdminApi }) {
         <button type="button" onClick={() => setRows([...rows, emptyRow])}>
           Add exercise
         </button>
-        <button type="submit">Save workout</button>
+        <button type="submit">{editingId ? 'Save changes' : 'Save workout'}</button>
+        {editingId && (
+          <button
+            type="button"
+            onClick={() => {
+              setProblem('');
+              clear();
+            }}
+          >
+            Cancel
+          </button>
+        )}
       </form>
 
       {workouts.length === 0 && <p>No workouts yet.</p>}
@@ -195,6 +231,9 @@ export function Workouts({ api }: { api: AdminApi }) {
               }
             >
               {verb}
+            </button>
+            <button type="button" aria-label={`Edit ${workout.title}`} onClick={() => edit(workout)}>
+              Edit
             </button>
           </section>
         );

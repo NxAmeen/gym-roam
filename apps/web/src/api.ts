@@ -114,6 +114,7 @@ export interface AdminApi {
   setLocationStatus(locationId: string, status: Location['status']): Promise<void>;
   listWorkouts(): Promise<Workout[]>;
   addWorkout(workout: NewWorkout): Promise<void>;
+  updateWorkout(workoutId: string, workout: NewWorkout): Promise<void>;
   setWorkoutStatus(workoutId: string, status: Workout['status']): Promise<void>;
   isOwner(): Promise<boolean>;
   ownerLocations(): Promise<OwnerLocation[]>;
@@ -124,6 +125,16 @@ export interface AdminApi {
   removeOwner(partnerId: string, userId: string): Promise<void>;
   listFlaggedVisits(): Promise<FlaggedVisit[]>;
 }
+
+// Adding and editing a workout send the same values.
+const workoutArgs = (workout: NewWorkout) => ({
+  p_title: workout.title,
+  p_level: workout.level,
+  p_duration: workout.durationMin,
+  p_category: workout.category,
+  p_source: workout.source,
+  p_exercises: workout.exercises,
+});
 
 // The database checks admin rights on every call. The page is not trusted.
 export function supabaseApi(client: SupabaseClient): AdminApi {
@@ -292,14 +303,10 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       return rows.map(({ duration_min, ...row }) => ({ ...row, durationMin: duration_min }));
     },
     async addWorkout(workout) {
-      await call('admin_add_workout', {
-        p_title: workout.title,
-        p_level: workout.level,
-        p_duration: workout.durationMin,
-        p_category: workout.category,
-        p_source: workout.source,
-        p_exercises: workout.exercises,
-      });
+      await call('admin_add_workout', workoutArgs(workout));
+    },
+    async updateWorkout(workoutId, workout) {
+      await call('admin_update_workout', { p_workout: workoutId, ...workoutArgs(workout) });
     },
     async setWorkoutStatus(workoutId, status) {
       await call('admin_set_workout_status', { p_workout: workoutId, p_status: status });
