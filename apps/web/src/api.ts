@@ -96,6 +96,26 @@ export interface FlaggedVisit {
   reason: string;
 }
 
+/** One month's calculation. A "period" is one paid membership period. */
+export interface SettlementRun {
+  id: string;
+  status: 'draft' | 'approved';
+  sharePercent: number;
+  periods: number;
+  periodsWithoutPrice: number;
+  periodsWithoutVisits: number;
+  collected: number;
+  gymsTotal: number;
+  platformKept: number;
+}
+
+export interface SettlementPartner {
+  partnerId: string;
+  legalName: string;
+  paidVisits: number;
+  netAmount: number;
+}
+
 /** What the screens need. Tests replace it with a fake. */
 export interface AdminApi {
   hasSession(): Promise<boolean>;
@@ -124,6 +144,14 @@ export interface AdminApi {
   addOwner(partnerId: string, email: string): Promise<void>;
   removeOwner(partnerId: string, userId: string): Promise<void>;
   listFlaggedVisits(): Promise<FlaggedVisit[]>;
+  /** Null until an administrator sets it. */
+  gymShare(): Promise<number | null>;
+  setGymShare(percent: number): Promise<void>;
+  /** Months are given as their first day, "2026-01-01". Null if not calculated. */
+  settlementRun(month: string): Promise<SettlementRun | null>;
+  settlementPartners(runId: string): Promise<SettlementPartner[]>;
+  calculateSettlement(month: string): Promise<void>;
+  approveSettlement(runId: string): Promise<void>;
 }
 
 // Adding and editing a workout send the same values.
@@ -310,6 +338,54 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async setWorkoutStatus(workoutId, status) {
       await call('admin_set_workout_status', { p_workout: workoutId, p_status: status });
+    },
+    gymShare: () => call<number | null>('admin_gym_share'),
+    async setGymShare(percent) {
+      await call('admin_set_gym_share', { p_percent: percent });
+    },
+    async settlementRun(month) {
+      const [row] = await call<
+        {
+          id: string;
+          status: SettlementRun['status'];
+          gym_share_percent: number;
+          memberships: number;
+          memberships_without_price: number;
+          memberships_without_visits: number;
+          collected: number;
+          gyms_total: number;
+          platform_kept: number;
+        }[]
+      >('admin_settlement_run', { p_month: month });
+      if (!row) return null;
+      return {
+        id: row.id,
+        status: row.status,
+        sharePercent: row.gym_share_percent,
+        periods: row.memberships,
+        periodsWithoutPrice: row.memberships_without_price,
+        periodsWithoutVisits: row.memberships_without_visits,
+        collected: row.collected,
+        gymsTotal: row.gyms_total,
+        platformKept: row.platform_kept,
+      };
+    },
+    async settlementPartners(runId) {
+      const rows = await call<
+        { partner_id: string; legal_name: string; paid_visits: number; net_amount: number }[]
+      >('admin_settlement_partners', { p_run: runId });
+      return rows.map((row) => ({
+        partnerId: row.partner_id,
+        legalName: row.legal_name,
+        paidVisits: row.paid_visits,
+        netAmount: row.net_amount,
+      }));
+    },
+    async calculateSettlement(month) {
+      await call('admin_calculate_settlement', { p_month: month });
+    },
+    async approveSettlement(runId) {
+      await call('admin_approve_settlement', { p_run: runId });
     },
   };
 }

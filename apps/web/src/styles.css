@@ -112,6 +112,15 @@ td {
   border-bottom: 1px solid #d5ddda;
 }
 
+/* Controls placed straight in a card, outside a form, need their own space. */
+section > label {
+  margin-right: 0.5rem;
+}
+
+section > button {
+  margin: 0.5rem 0.5rem 0 0;
+}
+
 code {
   font-size: 1rem;
   word-break: break-all;
