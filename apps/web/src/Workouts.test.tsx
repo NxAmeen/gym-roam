@@ -35,6 +35,7 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     setLocationStatus: vi.fn(async () => {}),
     listWorkouts: vi.fn(async () => [pending]),
     addWorkout: vi.fn(async () => {}),
+    updateWorkout: vi.fn(async () => {}),
     setWorkoutStatus: vi.fn(async () => {}),
     isOwner: vi.fn(async () => false),
     ownerLocations: vi.fn(async () => []),
@@ -149,6 +150,77 @@ describe('managing workouts', () => {
 
     await screen.findByText('Add at least one exercise, each with a name and reps.');
     expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('X');
+  });
+
+  const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+  async function startEditing(api: AdminApi) {
+    await openWorkouts(api);
+    await screen.findByRole('region', { name: 'Test Starter' });
+    click('Edit Test Starter');
+  }
+
+  it('fills the form with the workout being edited', async () => {
+    await startEditing(fakeApi());
+
+    expect(value('Title')).toBe('Test Starter');
+    expect(value('Minutes')).toBe('30');
+    expect(value('Category')).toBe('Strength');
+    expect(value('Exercise 1 name')).toBe('Squat');
+    expect(value('Exercise 1 sets')).toBe('3');
+    expect(value('Exercise 1 reps')).toBe('10');
+    expect(screen.getByText(/back to pending until you approve it again/)).toBeTruthy();
+  });
+
+  it('saves changes to that workout instead of adding a new one', async () => {
+    const api = fakeApi();
+    await startEditing(api);
+
+    type('Title', 'Better Starter');
+    type('Exercise 1 reps', '12');
+    click('Save changes');
+
+    await waitFor(() =>
+      expect(api.updateWorkout).toHaveBeenCalledWith('w1', {
+        title: 'Better Starter',
+        level: 'beginner',
+        durationMin: 30,
+        category: 'Strength',
+        source: 'own',
+        exercises: [{ name: 'Squat', sets: 3, reps: '12' }],
+      }),
+    );
+    expect(api.addWorkout).not.toHaveBeenCalled();
+    await screen.findByRole('button', { name: 'Save workout' });
+    expect(value('Title')).toBe('');
+  });
+
+  it('cancels editing without saving', async () => {
+    const api = fakeApi();
+    await startEditing(api);
+
+    click('Cancel');
+
+    expect(value('Title')).toBe('');
+    expect(screen.getByRole('button', { name: 'Save workout' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(api.updateWorkout).not.toHaveBeenCalled();
+  });
+
+  it('stays in editing when the change is refused', async () => {
+    const api = fakeApi({
+      updateWorkout: vi.fn(async () => {
+        throw { message: 'name_required' };
+      }),
+    });
+    await startEditing(api);
+
+    type('Title', ' ');
+    click('Save changes');
+
+    await screen.findByText('Add a title and a category.');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(value('Exercise 1 name')).toBe('Squat');
   });
 
   it('shows a message without the raw error when loading fails', async () => {
