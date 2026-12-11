@@ -63,6 +63,30 @@ number; see "Gyms' share" below). The member makes 6 paid visits at Gym X and
 - Account deletion (ADR-010) keeps visit and subscription records, so erased
   members' periods are still settled.
 
+## How it is built (added 2026-12-12)
+
+- Each membership period keeps a copy of its price (`subscriptions.amount_aed`),
+  taken from the plan when the period is created. A later price change does
+  not change old settlements.
+- The gyms' share is one percentage in `payout_settings`, set by an
+  administrator. Each run keeps the percentage it used.
+- An administrator calculates a month once it is over. The result is a draft
+  and can be calculated again. Approving it locks it: the database refuses any
+  later change, even from its owner.
+- A period belongs to the month its end falls in, UAE time. Its status does
+  not matter: lapsed periods were paid too. A period is settled only once.
+- Records: `settlement_runs` (the month), `settlement_memberships` (each
+  period counted), `settlement_lines` (what a period pays a branch) and
+  `settlements` (each gym business's total). Fees are 0 for now.
+- Only administrators can read them. Gym owners' statements come later.
+
+Known limits:
+
+- A visit saved offline and sent after its month was approved is not paid.
+  Calculate a few days after the month ends.
+- If one member had two overlapping periods, a visit would count in both.
+  Periods are not expected to overlap.
+
 ## Not decided
 
 - The gyms' share, and whether it differs by plan or Emirate.
