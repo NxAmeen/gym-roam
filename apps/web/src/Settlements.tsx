@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+
+import type { AdminApi, SettlementPartner, SettlementRun } from './api';
+import { Field } from './Field';
+
+// The month before this one on the UAE clock, as "2026-01".
+function lastMonth(): string {
+  const [year, month] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const previous = new Date(Date.UTC(year, month - 2, 1));
+  return previous.toISOString().slice(0, 7);
+}
+
+const aed = (amount: number) =>
+  `AED ${amount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function messageFor(error: unknown): string {
+  const code = (error as { message?: string })?.message;
+  if (code === 'share_not_set') return 'Set the gyms’ share first.';
+  if (code === 'month_not_over') return 'That month is not over yet.';
+  if (code === 'already_approved') return 'That month is already approved.';
+  if (code === 'invalid_share') return 'The share must be more than 0 and at most 100.';
+  return 'Something went wrong. Try again.';
+}
+
+type Result = { run: SettlementRun | null; partners: SettlementPartner[] };
+
+/** Monthly amounts owed to gym businesses. Nothing here moves money. */
+export function Settlements({ api }: { api: AdminApi }) {
+  const [month, setMonth] = useState(lastMonth);
+  const [share, setShare] = useState('');
+  const [result, setResult] = useState<Result>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  // Only the answer to the latest request is shown.
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    setResult(undefined);
+    setConfirming(false);
+    setLoadFailed(false);
+    if (!month) return;
+    try {
+      const run = await api.settlementRun(`${month}-01`);
+      const partners = run ? await api.settlementPartners(run.id) : [];
+      if (request === latest.current) setResult({ run, partners });
+    } catch {
+      if (request === latest.current) setLoadFailed(true);
+    }
+  }, [api, month]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    api
+      .gymShare()
+      .then((percent) => setShare(percent === null ? '' : String(percent)))
+      .catch(() => setProblem('Could not load the gyms’ share.'));
+  }, [api]);
+
+  // Every change reloads, so the page shows what the database actually holds.
+  const act = async (action: () => Promise<void>, reload = true) => {
+    setProblem('');
+    try {
+      await action();
+    } catch (error) {
+      setProblem(messageFor(error));
+    }
+    if (reload) await load();
+  };
+
+  const saveShare = (event: FormEvent) => {
+    event.preventDefault();
+    void act(() => api.setGymShare(Number(share)), false);
+  };
+
+  const run = result?.run;
+  const approved = run?.status === 'approved';
+
+  return (
+    <>
+      {problem && (
+        <p role="alert" className="problem">
+          {problem}
+        </p>
+      )}
+      <form onSubmit={saveShare}>
+        <Field label="Gyms’ share (%)" type="number" value={share} onChange={setShare} required />
+        <button type="submit">Save share</button>
+      </form>
+
+      <section aria-label="Settlement">
+        <Field label="Month" type="month" value={month} onChange={setMonth} />
+        {loadFailed && <p role="alert">Could not load this month.</p>}
+        {result && !run && <p>Not calculated yet.</p>}
+        {run && (
+          <>
+            <p>{`${approved ? 'Approved and locked' : 'Draft'}, calculated at ${run.sharePercent}% to gyms.`}</p>
+            <p>{`Membership periods: ${run.periods} (${run.periodsWithoutVisits} with no visits)`}</p>
+            <p>{`Collected: ${aed(run.collected)}`}</p>
+            <p>{`To gyms: ${aed(run.gymsTotal)}`}</p>
+            <p>{`Kept by the platform: ${aed(run.platformKept)}`}</p>
+            {run.periodsWithoutPrice > 0 && (
+              <p role="alert">
+                {`${run.periodsWithoutPrice} periods have no price recorded, so they pay gyms nothing.`}
+              </p>
+            )}
+            {result.partners.length > 0 && (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Gym business</th>
+                    <th>Paid visits</th>
+                    <th>Owed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.partners.map((partner) => (
+                    <tr key={partner.partnerId}>
+                      <td>{partner.legalName}</td>
+                      <td>{partner.paidVisits}</td>
+                      <td>{aed(partner.netAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
+        )}
+        {result && !approved && (
+          <button type="button" onClick={() => act(() => api.calculateSettlement(`${month}-01`))}>
+            {run ? 'Calculate again' : 'Calculate'}
+          </button>
+        )}
+        {run && !approved && !confirming && (
+          <button type="button" onClick={() => setConfirming(true)}>
+            Approve
+          </button>
+        )}
+        {run && !approved && confirming && (
+          <>
+            <p>An approved month cannot be changed.</p>
+            <button type="button" onClick={() => act(() => api.approveSettlement(run.id))}>
+              Yes, lock this month
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </>
+        )}
+      </section>
+    </>
+  );
+}

@@ -11,6 +11,7 @@ import type {
 import { Field } from './Field';
 import { Flagged } from './Flagged';
 import { Owner } from './Owner';
+import { Settlements } from './Settlements';
 import { TwoStep } from './TwoStep';
 import { Workouts } from './Workouts';
 
@@ -78,7 +79,7 @@ export function App({ api }: { api: AdminApi }) {
   );
 }
 
-const sections = ['Gyms', 'Workouts', 'Flagged visits'] as const;
+const sections = ['Gyms', 'Workouts', 'Flagged visits', 'Settlements'] as const;
 
 function Sections({ api }: { api: AdminApi }) {
   const [section, setSection] = useState<(typeof sections)[number]>('Gyms');
@@ -99,6 +100,7 @@ function Sections({ api }: { api: AdminApi }) {
       {section === 'Gyms' && <Gyms api={api} />}
       {section === 'Workouts' && <Workouts api={api} />}
       {section === 'Flagged visits' && <Flagged api={api} />}
+      {section === 'Settlements' && <Settlements api={api} />}
     </>
   );
 }
