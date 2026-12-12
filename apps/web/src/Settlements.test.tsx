@@ -19,6 +19,8 @@ const draft: SettlementRun = {
   collected: 700,
   gymsTotal: 280,
   platformKept: 420,
+  correctionsTotal: 0,
+  needsRecalculation: false,
 };
 
 function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
@@ -56,13 +58,17 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     setGymShare: vi.fn(async () => {}),
     settlementRun: vi.fn(async () => draft),
     settlementPartners: vi.fn(async () => [
-      { partnerId: 'p1', legalName: 'Partner One', paidVisits: 8, netAmount: 204.17, settlementId: 's-p1', payoutId: null, paidOn: null, reference: null },
-      { partnerId: 'p2', legalName: 'Partner Two', paidVisits: 3, netAmount: 75.83, settlementId: 's-p2', payoutId: null, paidOn: null, reference: null },
+      { partnerId: 'p1', legalName: 'Partner One', paidVisits: 8, netAmount: 204.17, settlementId: 's-p1', correctionsAmount: 0, payoutId: null, paidOn: null, reference: null },
+      { partnerId: 'p2', legalName: 'Partner Two', paidVisits: 3, netAmount: 75.83, settlementId: 's-p2', correctionsAmount: 0, payoutId: null, paidOn: null, reference: null },
     ]),
     calculateSettlement: vi.fn(async () => {}),
     approveSettlement: vi.fn(async () => {}),
     recordPayout: vi.fn(async () => {}),
     cancelPayout: vi.fn(async () => {}),
+    ownerCorrections: vi.fn(async () => []),
+    listCorrections: vi.fn(async () => []),
+    addCorrection: vi.fn(async () => {}),
+    withdrawCorrection: vi.fn(async () => {}),
     ownerStatements: vi.fn(async () => []),
     ...overrides,
   };

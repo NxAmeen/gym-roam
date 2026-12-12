@@ -1,39 +1,31 @@
 import { useEffect, useState } from 'react';
 
-import type { AdminApi, StatementLine } from './api';
-import { longDay } from './dates';
-import { aed } from './money';
-
-function monthName(month: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(month));
-}
+import type { AdminApi, OwnerCorrection, StatementLine } from './api';
+import { longDay, monthName } from './dates';
+import { aed, signedAed } from './money';
 
 /** What the platform owes for each approved month. Drafts are never sent. */
 export function OwnerStatements({ api }: { api: AdminApi }) {
-  const [lines, setLines] = useState<StatementLine[]>();
+  const [data, setData] = useState<{ lines: StatementLine[]; corrections: OwnerCorrection[] }>();
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    api
-      .ownerStatements()
-      .then(setLines)
+    Promise.all([api.ownerStatements(), api.ownerCorrections()])
+      .then(([lines, corrections]) => setData({ lines, corrections }))
       .catch(() => setLoadFailed(true));
   }, [api]);
 
-  // The database returns the newest month first.
-  const months = [...new Set(lines?.map((line) => line.month))];
-  const severalBusinesses = new Set(lines?.map((line) => line.partnerName)).size > 1;
+  const entries = data ? [...data.lines, ...data.corrections] : [];
+  // Newest first. A month can have corrections and no visits.
+  const months = [...new Set(entries.map((entry) => entry.month))].sort().reverse();
+  const severalBusinesses = new Set(entries.map((entry) => entry.partnerName)).size > 1;
 
   return (
     <section aria-label="Monthly statements">
       <h2>Monthly statements</h2>
       {loadFailed && <p role="alert">Could not load your statements.</p>}
-      {!lines && !loadFailed && <p>Loading…</p>}
-      {lines?.length === 0 && <p>No approved months yet.</p>}
+      {!data && !loadFailed && <p>Loading…</p>}
+      {data && months.length === 0 && <p>No approved months yet.</p>}
       {months.length > 0 && (
         <p>
           A month covers membership periods that ended in it, so some visits may be from the month
@@ -41,7 +33,10 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
         </p>
       )}
       {months.map((month) => {
-        const rows = lines!.filter((line) => line.month === month);
+        const rows = data!.lines.filter((line) => line.month === month);
+        const fixes = data!.corrections.filter((fix) => fix.month === month);
+        const all = [...rows, ...fixes];
+        const sum = (list: { amount: number }[]) => list.reduce((total, x) => total + x.amount, 0);
         return (
           <div key={month}>
             <table>
@@ -65,21 +60,35 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
                     <td>{aed(line.amount)}</td>
                   </tr>
                 ))}
+                {fixes.map((fix, index) => (
+                  <tr key={index}>
+                    <td>
+                      {`Correction for ${monthName(fix.correctsMonth)}: ${fix.reason}`}
+                      {severalBusinesses ? `, ${fix.partnerName}` : ''}
+                    </td>
+                    <td />
+                    <td>{signedAed(fix.amount)}</td>
+                  </tr>
+                ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
                   <td>{rows.reduce((sum, line) => sum + line.paidVisits, 0)}</td>
-                  <td>{aed(rows.reduce((sum, line) => sum + line.amount, 0))}</td>
+                  <td>{aed(sum(all))}</td>
                 </tr>
               </tfoot>
             </table>
-            <p>Gyms’ share: {`${rows[0].sharePercent}%`}</p>
+            <p>Gyms’ share: {`${all[0].sharePercent}%`}</p>
             {/* One payout per business, however many branches it has. */}
-            {[...new Map(rows.map((line) => [line.partnerName, line])).values()].map((line) => {
+            {[...new Map(all.map((entry) => [entry.partnerName, entry])).values()].map((line) => {
+              // Less than half a fils is zero, after adding up decimals.
+              const owed = sum(all.filter((entry) => entry.partnerName === line.partnerName));
               const state = line.paidOn
                 ? `Paid on ${longDay(line.paidOn)}, reference ${line.reference}`
-                : 'Not paid yet';
+                : owed < 0.005
+                  ? 'Nothing to pay'
+                  : 'Not paid yet';
               return (
                 <p key={line.partnerName}>
                   {severalBusinesses ? `${line.partnerName}: ${state}` : state}

@@ -114,6 +114,10 @@ export interface SettlementRun {
   collected: number;
   gymsTotal: number;
   platformKept: number;
+  /** Added to the gyms' amounts in this month. Below zero takes back. */
+  correctionsTotal: number;
+  /** Corrections changed after this draft was calculated. */
+  needsRecalculation: boolean;
 }
 
 export interface SettlementPartner {
@@ -121,6 +125,7 @@ export interface SettlementPartner {
   legalName: string;
   paidVisits: number;
   netAmount: number;
+  correctionsAmount: number;
   settlementId: string;
   /** Null until a payout is recorded, or after it is cancelled. */
   payoutId: string | null;
@@ -137,6 +142,31 @@ export interface StatementLine {
   branchName: string;
   paidVisits: number;
   amount: number;
+  paidOn: string | null;
+  reference: string | null;
+}
+
+/** A fix to an approved month, as an administrator sees it. */
+export interface Correction {
+  id: string;
+  partnerId: string;
+  legalName: string;
+  correctsMonth: string;
+  amount: number;
+  reason: string;
+  used: number;
+  waiting: number;
+  withdrawn: boolean;
+}
+
+/** A correction used in an approved month, as the gym's owner sees it. */
+export interface OwnerCorrection {
+  month: string;
+  sharePercent: number;
+  partnerName: string;
+  correctsMonth: string;
+  amount: number;
+  reason: string;
   paidOn: string | null;
   reference: string | null;
 }
@@ -166,6 +196,11 @@ export interface AdminApi {
   visitCounts(from: string, to: string): Promise<VisitCount[]>;
   visitTimes(locationId: string, day: string): Promise<string[]>;
   ownerStatements(): Promise<StatementLine[]>;
+  ownerCorrections(): Promise<OwnerCorrection[]>;
+  listCorrections(): Promise<Correction[]>;
+  /** The month is given as its first day. */
+  addCorrection(partnerId: string, month: string, amount: number, reason: string): Promise<void>;
+  withdrawCorrection(correctionId: string, reason: string): Promise<void>;
   listOwners(): Promise<OwnerAccount[]>;
   addOwner(partnerId: string, email: string): Promise<void>;
   removeOwner(partnerId: string, userId: string): Promise<void>;
@@ -356,6 +391,67 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         reference: row.payout_reference,
       }));
     },
+    async ownerCorrections() {
+      const rows = await call<
+        {
+          month: string;
+          gym_share_percent: number;
+          partner_name: string;
+          corrects_month: string;
+          amount: number;
+          reason: string;
+          paid_on: string | null;
+          payout_reference: string | null;
+        }[]
+      >('owner_corrections');
+      return rows.map((row) => ({
+        month: row.month,
+        sharePercent: row.gym_share_percent,
+        partnerName: row.partner_name,
+        correctsMonth: row.corrects_month,
+        amount: row.amount,
+        reason: row.reason,
+        paidOn: row.paid_on,
+        reference: row.payout_reference,
+      }));
+    },
+    async listCorrections() {
+      const rows = await call<
+        {
+          id: string;
+          partner_id: string;
+          legal_name: string;
+          corrects_month: string;
+          amount: number;
+          reason: string;
+          used: number;
+          waiting: number;
+          withdrawn_at: string | null;
+        }[]
+      >('admin_list_corrections');
+      return rows.map((row) => ({
+        id: row.id,
+        partnerId: row.partner_id,
+        legalName: row.legal_name,
+        correctsMonth: row.corrects_month,
+        amount: row.amount,
+        reason: row.reason,
+        used: row.used,
+        waiting: row.waiting,
+        withdrawn: row.withdrawn_at !== null,
+      }));
+    },
+    async addCorrection(partnerId, month, amount, reason) {
+      await call('admin_add_correction', {
+        p_partner: partnerId,
+        p_month: month,
+        p_amount: amount,
+        p_reason: reason,
+      });
+    },
+    async withdrawCorrection(correctionId, reason) {
+      await call('admin_withdraw_correction', { p_correction: correctionId, p_reason: reason });
+    },
     async listOwners() {
       const rows = await call<Row[]>('admin_list_owners');
       return rows.map((row) => ({
@@ -426,6 +522,8 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
           collected: number;
           gyms_total: number;
           platform_kept: number;
+          corrections_total: number;
+          needs_recalculation: boolean;
         }[]
       >('admin_settlement_run', { p_month: month });
       if (!row) return null;
@@ -439,6 +537,8 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         collected: row.collected,
         gymsTotal: row.gyms_total,
         platformKept: row.platform_kept,
+        correctionsTotal: row.corrections_total,
+        needsRecalculation: row.needs_recalculation,
       };
     },
     async settlementPartners(runId) {
@@ -452,6 +552,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
           payout_id: string | null;
           paid_on: string | null;
           payout_reference: string | null;
+          corrections_amount: number;
         }[]
       >('admin_settlement_partners', { p_run: runId });
       return rows.map((row) => ({
@@ -459,6 +560,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         legalName: row.legal_name,
         paidVisits: row.paid_visits,
         netAmount: row.net_amount,
+        correctionsAmount: row.corrections_amount,
         settlementId: row.settlement_id,
         payoutId: row.payout_id,
         paidOn: row.paid_on,

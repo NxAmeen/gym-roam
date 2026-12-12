@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AdminApi, StatementLine } from './api';
+import type { AdminApi, OwnerCorrection, StatementLine } from './api';
 import { OwnerStatements } from './OwnerStatements';
 
 afterEach(cleanup);
@@ -19,11 +19,25 @@ const line: StatementLine = {
 };
 
 // The component only reads statements, so the fake has nothing else.
-const fakeApi = (ownerStatements: AdminApi['ownerStatements']) =>
-  ({ ownerStatements }) as unknown as AdminApi;
+const fakeApi = (
+  ownerStatements: AdminApi['ownerStatements'],
+  corrections: OwnerCorrection[] = [],
+) =>
+  ({ ownerStatements, ownerCorrections: vi.fn(async () => corrections) }) as unknown as AdminApi;
 
-const showing = (lines: StatementLine[]) =>
-  render(<OwnerStatements api={fakeApi(vi.fn(async () => lines))} />);
+const showing = (lines: StatementLine[], corrections: OwnerCorrection[] = []) =>
+  render(<OwnerStatements api={fakeApi(vi.fn(async () => lines), corrections)} />);
+
+const fix: OwnerCorrection = {
+  month: '2026-01-01',
+  sharePercent: 70,
+  partnerName: 'Test Fitness',
+  correctsMonth: '2025-12-01',
+  amount: 25,
+  reason: 'Visits missed',
+  paidOn: null,
+  reference: null,
+};
 
 describe('owner statements', () => {
   it('shows each branch, the total and the share used for a month', async () => {
@@ -76,6 +90,30 @@ describe('owner statements', () => {
 
     await screen.findByText('Test Fitness: Paid on 5 December 2026, reference REF-1');
     expect(screen.getByText('Other Gyms: Not paid yet')).toBeTruthy();
+  });
+
+  it('shows a correction and adds it to the total', async () => {
+    showing([line], [fix]);
+
+    const month = within(await screen.findByRole('table', { name: 'January 2026' }));
+    expect(
+      month.getByRole('row', { name: /Correction for December 2025: Visits missed \+AED 25\.00/ }),
+    ).toBeTruthy();
+    expect(month.getByRole('row', { name: /Total 7 AED 205\.84/ })).toBeTruthy();
+  });
+
+  it('shows a month that has a correction and no visits', async () => {
+    showing([], [{ ...fix, month: '2026-03-01' }]);
+
+    const month = within(await screen.findByRole('table', { name: 'March 2026' }));
+    expect(month.getByRole('row', { name: /Total 0 AED 25\.00/ })).toBeTruthy();
+    expect(screen.getByText('Not paid yet')).toBeTruthy();
+  });
+
+  it('says there is nothing to pay when a deduction takes it all', async () => {
+    showing([line], [{ ...fix, amount: -180.84, reason: 'Counted twice' }]);
+
+    await screen.findByText('Nothing to pay');
   });
 
   it('explains how visits are counted', async () => {

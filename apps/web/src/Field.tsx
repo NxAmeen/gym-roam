@@ -7,12 +7,15 @@ export function Field({
   onChange,
   type = 'text',
   required = false,
+  step,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
   required?: boolean;
+  /** For numbers: "0.01" allows fils. */
+  step?: string;
 }) {
   const id = useId();
   return (
@@ -23,6 +26,7 @@ export function Field({
         type={type}
         value={value}
         required={required}
+        step={step}
         onChange={(event) => onChange(event.target.value)}
       />
     </>

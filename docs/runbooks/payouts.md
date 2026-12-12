@@ -47,6 +47,7 @@ visits up to 24 hours late, and a visit that arrives after approval is never pai
 - [ ] **Flagged visits** has been looked through. Flagged visits are not paid.
       Many from one gym may mean a desk problem.
 - [ ] No gym's amount is surprising compared with last month.
+- [ ] Every amount under **Corrections** matches a case in the log.
 
 If something was fixed, press **Calculate again**. A draft can be recalculated
 as often as needed.
@@ -100,13 +101,22 @@ A gym has **30 days from approval** to dispute a month. Reply within
 
 ### If the gym is right
 
-The approved month stays as it is. ADR-006 says a correction is a new line in
-the next month, with a reason. **This is not built yet.** Until it is:
+The approved month stays as it is. Fix it with a **correction**, which joins the
+next month you calculate.
 
-- Agree the amount in writing and keep it in the case log.
-- Do not add it to another month's transfer. A payout is always recorded for the
-  full amount of its own month, so the record would be wrong.
-- Ask the platform owner to decide how and when to pay it.
+1. In **Settlements**, go to **Corrections**.
+2. Choose the **Gym business**, the **Month that was wrong**, and the **Amount in
+   AED**. Use a minus sign to take money back.
+3. Write the **Reason**. The gym's owner reads it, so never name a member.
+4. Press **Add correction**. Note it in the case log.
+5. Admin 2 checks it when approving the next month, under **Corrections**.
+
+- A deduction never takes a month below zero. The rest waits for a later month.
+- If a month was already calculated, press **Calculate again** before approving.
+- **Entered wrongly?** Press **Withdraw** and give a reason. Once an approved
+  month has used it, add a second correction in the other direction instead.
+- To pay sooner than the next month, you need a decision from the platform owner.
+  Never add the amount to another month's transfer.
 
 ### Trace query
 
@@ -158,4 +168,3 @@ The rows add up to the branch's amount on the statement.
 - Whether the 30 days, the 10th and the reply time match the gym contracts, and
   how tax such as VAT applies. **Unconfirmed: needs counsel.**
 - Refunds, and periods that end early.
-- How corrections are recorded and paid.
