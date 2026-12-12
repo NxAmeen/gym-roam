@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { AdminApi, SettlementPartner, SettlementRun } from './api';
+import { Corrections } from './Corrections';
 import { Field } from './Field';
 import { PayoutCell } from './PayoutCell';
-import { aed } from './money';
+import { aed, signedAed } from './money';
 
 // The month before this one on the UAE clock, as "2026-01".
 function lastMonth(): string {
@@ -33,6 +34,7 @@ function messageFor(error: unknown): string {
   if (code === 'already_cancelled') return 'That payout is already cancelled.';
   if (code === 'nothing_to_pay') return 'There is nothing to pay this gym.';
   if (code === 'reason_required') return 'Give a reason for cancelling.';
+  if (code === 'calculate_again') return 'Corrections changed. Calculate again before approving.';
   return 'Something went wrong. Try again.';
 }
 
@@ -106,6 +108,8 @@ export function Settlements({ api }: { api: AdminApi }) {
 
   const run = result?.run;
   const approved = run?.status === 'approved';
+  const stale = run?.needsRecalculation === true && !approved;
+  const corrected = result?.partners.some((partner) => partner.correctionsAmount !== 0);
 
   return (
     <>
@@ -129,7 +133,11 @@ export function Settlements({ api }: { api: AdminApi }) {
             <p>{`Membership periods: ${run.periods} (${run.periodsWithoutVisits} with no visits)`}</p>
             <p>{`Collected: ${aed(run.collected)}`}</p>
             <p>{`To gyms: ${aed(run.gymsTotal)}`}</p>
+            {run.correctionsTotal !== 0 && (
+              <p>{`Corrections: ${signedAed(run.correctionsTotal)}`}</p>
+            )}
             <p>{`Kept by the platform: ${aed(run.platformKept)}`}</p>
+            {stale && <p role="alert">Corrections changed. Calculate again before approving.</p>}
             {run.periodsWithoutPrice > 0 && (
               <p role="alert">
                 {`${run.periodsWithoutPrice} periods have no price recorded, so they pay gyms nothing.`}
@@ -141,6 +149,7 @@ export function Settlements({ api }: { api: AdminApi }) {
                   <tr>
                     <th>Gym business</th>
                     <th>Paid visits</th>
+                    {corrected && <th>Corrections</th>}
                     <th>Owed</th>
                     {approved && <th>Payout</th>}
                   </tr>
@@ -150,6 +159,13 @@ export function Settlements({ api }: { api: AdminApi }) {
                     <tr key={partner.partnerId}>
                       <td>{partner.legalName}</td>
                       <td>{partner.paidVisits}</td>
+                      {corrected && (
+                        <td>
+                          {partner.correctionsAmount === 0
+                            ? ''
+                            : signedAed(partner.correctionsAmount)}
+                        </td>
+                      )}
                       <td>{aed(partner.netAmount)}</td>
                       {approved && (
                         <td className="payout">
@@ -177,12 +193,12 @@ export function Settlements({ api }: { api: AdminApi }) {
             {run ? 'Calculate again' : 'Calculate'}
           </button>
         )}
-        {run && !approved && !confirming && (
+        {run && !approved && !stale && !confirming && (
           <button type="button" onClick={() => setConfirming(true)}>
             Approve
           </button>
         )}
-        {run && !approved && confirming && (
+        {run && !approved && !stale && confirming && (
           <>
             <p>An approved month cannot be changed.</p>
             <button type="button" onClick={() => act(() => api.approveSettlement(run.id))}>
@@ -194,6 +210,9 @@ export function Settlements({ api }: { api: AdminApi }) {
           </>
         )}
       </section>
+
+      {/* A change marks the draft as out of date, so the month is reloaded. */}
+      <Corrections api={api} refresh={run?.status} onChange={() => void load()} />
     </>
   );
 }

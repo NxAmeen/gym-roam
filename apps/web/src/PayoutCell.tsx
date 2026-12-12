@@ -21,6 +21,9 @@ export function PayoutCell({
   const name = partner.legalName;
   const { payoutId } = partner;
 
+  // Corrections can take a month to zero.
+  if (!payoutId && partner.netAmount <= 0) return <span>Nothing to pay</span>;
+
   if (!payoutId) {
     const record = (event: FormEvent) => {
       event.preventDefault();

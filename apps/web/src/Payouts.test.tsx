@@ -19,6 +19,8 @@ const approved: SettlementRun = {
   collected: 600,
   gymsTotal: 420,
   platformKept: 180,
+  correctionsTotal: 0,
+  needsRecalculation: false,
 };
 
 const unpaid: SettlementPartner = {
@@ -26,6 +28,7 @@ const unpaid: SettlementPartner = {
   legalName: 'Partner One',
   paidVisits: 8,
   netAmount: 204.17,
+  correctionsAmount: 0,
   settlementId: 's1',
   payoutId: null,
   paidOn: null,
@@ -48,6 +51,8 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     gymShare: vi.fn(async () => 70),
     settlementRun: vi.fn(async () => approved),
     settlementPartners: vi.fn(async () => [unpaid, paid]),
+    listPartners: vi.fn(async () => []),
+    listCorrections: vi.fn(async () => []),
     recordPayout: vi.fn(async () => {}),
     cancelPayout: vi.fn(async () => {}),
     ...overrides,
@@ -147,6 +152,14 @@ describe('payouts', () => {
 
     expect(screen.queryByRole('button', { name: 'Confirm cancel' })).toBeNull();
     expect(api.cancelPayout).not.toHaveBeenCalled();
+  });
+
+  it('offers no payout when corrections leave nothing to pay', async () => {
+    const zero = { ...unpaid, netAmount: 0, correctionsAmount: -204.17 };
+    await open(fakeApi({ settlementPartners: vi.fn(async () => [zero]) }));
+
+    expect(screen.getByText('Nothing to pay')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Record payout to Partner One' })).toBeNull();
   });
 
   it('offers no payout while the month is a draft', async () => {

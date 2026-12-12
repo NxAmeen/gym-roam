@@ -13,3 +13,12 @@ export function longDay(day: string): string {
     timeZone: 'UTC',
   }).format(new Date(day));
 }
+
+/** "2026-10-01" as "October 2026". */
+export function monthName(month: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(month));
+}
