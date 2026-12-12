@@ -83,7 +83,15 @@ number; see "Gyms' share" below). The member makes 6 paid visits at Gym X and
 - `payouts` records each bank transfer: the full amount of one settlement, with
   its date and reference. The monthly steps and disputes are in
   [the payouts runbook](../runbooks/payouts.md).
-- Corrections (rule 6) are not built yet.
+- Corrections (rule 6) are in `settlement_corrections`: a gym business, the
+  approved month that was wrong, an amount typed by an administrator (plus or
+  minus) and a reason its owner can read. A correction joins the next month
+  calculated. `settlement_correction_lines` records how much each month used.
+- A deduction never takes a month below zero. The rest waits for a later month.
+  Additions come out of the platform's share, and deductions go back to it.
+- A correction can be withdrawn until an approved month has used it. If
+  corrections change after a draft was calculated, it must be calculated again
+  before it can be approved.
 
 Known limits:
 
