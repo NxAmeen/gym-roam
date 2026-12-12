@@ -78,7 +78,12 @@ number; see "Gyms' share" below). The member makes 6 paid visits at Gym X and
 - Records: `settlement_runs` (the month), `settlement_memberships` (each
   period counted), `settlement_lines` (what a period pays a branch) and
   `settlements` (each gym business's total). Fees are 0 for now.
-- Only administrators can read them. Gym owners' statements come later.
+- Only administrators can read them. Gym owners see their own approved months,
+  per branch, through `owner_statements()`.
+- `payouts` records each bank transfer: the full amount of one settlement, with
+  its date and reference. The monthly steps and disputes are in
+  [the payouts runbook](../runbooks/payouts.md).
+- Corrections (rule 6) are not built yet.
 
 Known limits:
 

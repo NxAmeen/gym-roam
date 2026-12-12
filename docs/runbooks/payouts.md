@@ -1,0 +1,161 @@
+# Runbook: monthly payouts and disputes
+
+How gyms are paid each month, and what to do when one disagrees. The rules
+behind the numbers are in [ADR-006](../adr/006-payout-model.md).
+
+The platform works out what is owed and keeps a record. **It never moves money.**
+Transfers are made at the bank.
+
+## Who
+
+| Role | Does |
+|---|---|
+| Admin 1 | Calculates, checks, pays and records |
+| Admin 2 | Reviews and approves. A different person from Admin 1 |
+| Database owner | Runs the trace query in a dispute |
+
+The platform does not enforce two people. One admin could do every step, so
+keeping to this is up to the team.
+
+## Timetable
+
+Dates are in the month after the one being paid, UAE time.
+
+| By | Step | Who |
+|---|---|---|
+| 3rd | Calculate | Admin 1 |
+| 5th | Check | Admin 1 |
+| 7th | Approve | Admin 2 |
+| 10th | Pay and record | Admin 1 |
+
+Do not calculate before the 3rd. A gym desk without a connection can send its
+visits up to 24 hours late, and a visit that arrives after approval is never paid.
+
+## 1. Calculate
+
+1. Open the dashboard and choose **Settlements**.
+2. Check **Gyms' share (%)**. Each month keeps the share it was calculated with.
+3. Choose the **Month** and press **Calculate**. The result is a draft.
+
+## 2. Check
+
+- [ ] The share shown is the agreed one.
+- [ ] No warning about periods with no price. Those pay gyms nothing. The
+      dashboard cannot fix this: ask an engineer, and do not approve until it is fixed.
+- [ ] **Collected** matches the subscription income for periods that ended in the month.
+- [ ] **To gyms** and **Kept by the platform** add up to **Collected**.
+- [ ] **Flagged visits** has been looked through. Flagged visits are not paid.
+      Many from one gym may mean a desk problem.
+- [ ] No gym's amount is surprising compared with last month.
+
+If something was fixed, press **Calculate again**. A draft can be recalculated
+as often as needed.
+
+## 3. Approve
+
+Admin 2 repeats the checks, then presses **Approve** and **Yes, lock this month**.
+
+**This cannot be undone.** Nobody can change an approved month, not even the
+database owner. Owners can see their statement from this moment.
+
+## 4. Pay and record
+
+Pay only after approval. The platform refuses a payment date before it.
+
+For each gym:
+
+1. Make the transfer at the bank, for exactly the amount under **Owed**.
+   Take the account details from your own records. The platform does not hold them.
+2. In **Settlements**, enter the date and the **bank reference** of the transfer.
+   Never enter an account number.
+3. Press **Record payout**. The owner now sees the date and reference.
+
+**Recorded by mistake?** Press **Cancel payout**, give a reason, press
+**Confirm cancel**, and record it again. This changes the record only. It does
+not bring back money.
+
+**Transfer returned by the bank?** Cancel the payout with that reason, sort out
+the details with the gym, pay again and record the new reference.
+
+## 5. Disputes
+
+A gym has **30 days from approval** to dispute a month. Reply within
+**5 working days**.
+
+1. **Ask for** the month, the branch, what they expected, and the dates they
+   think are missing. Note the case in a private log outside this repository.
+2. **Check the common causes:**
+
+   | What the gym says | Usual reason |
+   |---|---|
+   | "We had more visits than that" | Several visits by one member on one UAE day count once |
+   | "Visits this month are missing" | A month covers membership periods that *ended* in it. The rest come in a later month |
+   | "Visits are missing completely" | They were flagged and never counted. See **Flagged visits** |
+   | "Our amount fell, but visits did not" | Members also visited other gyms, so each visit is worth less |
+
+3. **Still unclear?** Trace the amount with the query below.
+4. **Reply in writing** with the paid days and how they are counted. Do not send
+   `period_ref`, prices, or anything about a member or another gym.
+5. **Close the case** in the log with the result.
+
+### If the gym is right
+
+The approved month stays as it is. ADR-006 says a correction is a new line in
+the next month, with a reason. **This is not built yet.** Until it is:
+
+- Agree the amount in writing and keep it in the case log.
+- Do not add it to another month's transfer. A payout is always recorded for the
+  full amount of its own month, so the record would be wrong.
+- Ask the platform owner to decide how and when to pay it.
+
+### Trace query
+
+Read-only. Shows how one branch's amount was made up, one row per membership
+period, without names or emails. Change the month, business and branch.
+
+```sql
+begin read only;
+select l.membership_id                                  as period_ref,
+       (s.period_start at time zone 'Asia/Dubai')::date as period_start,
+       (s.period_end at time zone 'Asia/Dubai')::date   as period_end,
+       m.gym_share,
+       m.paid_visits                                    as visits_at_all_gyms,
+       l.paid_visits                                    as visits_at_this_branch,
+       l.amount,
+       (select array_agg(distinct (c.checked_in_at at time zone 'Asia/Dubai')::date)
+          from check_ins c
+          where c.member_id = s.member_id
+            and c.gym_location_id = l.gym_location_id
+            and c.checked_in_at >= s.period_start
+            and c.checked_in_at < s.period_end)         as paid_days
+from settlement_lines l
+join settlement_runs r        on r.id = l.run_id
+join settlement_memberships m on m.id = l.membership_id
+join subscriptions s          on s.id = m.subscription_id
+join gym_locations g          on g.id = l.gym_location_id
+join partners p               on p.id = l.partner_id
+where r.month = '2026-11-01'
+  and p.legal_name = 'Business name'
+  and g.name = 'Branch name'
+order by s.period_end, l.membership_id;
+rollback;
+```
+
+Each row's amount is `gym_share × visits_at_this_branch ÷ visits_at_all_gyms`,
+rounded down to the fils. Leftover fils go to the branch with the most visits.
+The rows add up to the branch's amount on the statement.
+
+## Never
+
+- Pay a month before it is approved.
+- Try to change an approved month or a recorded payout in the database.
+- Enter an account number anywhere in the platform.
+- Tell a gym who a member is, or what another gym earned.
+
+## Not settled yet
+
+- The gyms' share itself.
+- Whether the 30 days, the 10th and the reply time match the gym contracts, and
+  how tax such as VAT applies. **Unconfirmed: needs counsel.**
+- Refunds, and periods that end early.
+- How corrections are recorded and paid.
