@@ -48,6 +48,9 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     visitCounts: vi.fn(async () => []),
     visitTimes: vi.fn(async () => []),
     listOwners: vi.fn(async () => []),
+    listStaff: vi.fn(async () => []),
+    addStaff: vi.fn(async () => {}),
+    removeStaff: vi.fn(async () => {}),
     addOwner: vi.fn(async () => {}),
     removeOwner: vi.fn(async () => {}),
     listFlaggedVisits: vi.fn(async () => [flagged]),
@@ -78,6 +81,7 @@ describe('flagged visits', () => {
       too_old: 'Sent more than 24 hours late',
       own_code: "Staff member's own code",
       location_unavailable: 'Gym could not admit members',
+      staff_removed: 'Staff member removed',
     };
     await openFlagged(
       fakeApi({

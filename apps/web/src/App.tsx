@@ -5,6 +5,7 @@ import type {
   Details,
   Location,
   OwnerAccount,
+  StaffAccount,
   Partner,
   SecondStep,
 } from './api';
@@ -148,11 +149,65 @@ function messageFor(error: unknown): string {
 
 type Run = (action: () => Promise<void>) => Promise<boolean>;
 
+/** Who may check members in at one branch. */
+function DeskStaff({
+  api,
+  run,
+  location,
+  staff,
+}: {
+  api: AdminApi;
+  run: Run;
+  location: Location;
+  staff: StaffAccount[];
+}) {
+  const [email, setEmail] = useState('');
+
+  const add = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await run(() => api.addStaff(location.id, email.trim()))) setEmail('');
+  };
+
+  return (
+    <div className="desk-staff" data-branch={location.id}>
+      <h4>Desk staff</h4>
+      {staff.length === 0 && <p>No desk staff yet.</p>}
+      <ul>
+        {staff.map((person) => (
+          <li key={person.userId}>
+            <span>{person.email}</span>
+            <button
+              type="button"
+              aria-label={`Remove ${person.email} from the desk at ${location.name}`}
+              onClick={() => run(() => api.removeStaff(location.id, person.userId))}
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={add}>
+        <Field
+          label={`Desk staff email for ${location.name}`}
+          type="email"
+          value={email}
+          onChange={setEmail}
+          required
+        />
+        <button type="submit" aria-label={`Add staff to ${location.name}`}>
+          Add staff
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function Gyms({ api }: { api: AdminApi }) {
   const [data, setData] = useState<{
     partners: Partner[];
     locations: Location[];
     owners: OwnerAccount[];
+    staff: StaffAccount[];
   }>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [problem, setProblem] = useState('');
@@ -160,12 +215,13 @@ function Gyms({ api }: { api: AdminApi }) {
 
   const load = useCallback(async () => {
     try {
-      const [partners, locations, owners] = await Promise.all([
+      const [partners, locations, owners, staff] = await Promise.all([
         api.listPartners(),
         api.listLocations(),
         api.listOwners(),
+        api.listStaff(),
       ]);
-      setData({ partners, locations, owners });
+      setData({ partners, locations, owners, staff });
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -217,6 +273,7 @@ function Gyms({ api }: { api: AdminApi }) {
           partner={partner}
           locations={data.locations.filter((location) => location.partnerId === partner.id)}
           owners={data.owners.filter((owner) => owner.partnerId === partner.id)}
+          staff={data.staff}
         />
       ))}
     </>
@@ -229,12 +286,14 @@ function Business({
   partner,
   locations,
   owners,
+  staff,
 }: {
   api: AdminApi;
   run: Run;
   partner: Partner;
   locations: Location[];
   owners: OwnerAccount[];
+  staff: StaffAccount[];
 }) {
   const [details, setDetails] = useState<Details>({
     tradeLicenceNumber: partner.tradeLicenceNumber ?? '',
@@ -346,6 +405,12 @@ function Business({
               >
                 {verb}
               </button>
+              <DeskStaff
+                api={api}
+                run={run}
+                location={location}
+                staff={staff.filter((person) => person.locationId === location.id)}
+              />
             </li>
           );
         })}

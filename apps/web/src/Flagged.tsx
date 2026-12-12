@@ -10,6 +10,7 @@ const reasons: Record<string, string> = {
   no_active_subscription: 'No active membership',
   own_code: "Staff member's own code",
   location_unavailable: 'Gym could not admit members',
+  staff_removed: 'Staff member removed',
 };
 
 // For example "11 Dec 2026, 00:30", on the UAE clock.
