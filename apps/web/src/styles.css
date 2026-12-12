@@ -130,3 +130,15 @@ code {
 section[aria-label='Monthly statements'] table {
   table-layout: fixed;
 }
+
+/* Desk staff sit under their branch, set apart from the forms around them. */
+.desk-staff {
+  flex-basis: 100%;
+  margin: 0 0 0.75rem;
+  padding-left: 1rem;
+  border-left: 3px solid #cce8e2;
+}
+
+.desk-staff h4 {
+  margin: 0.25rem 0;
+}

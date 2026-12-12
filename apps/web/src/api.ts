@@ -74,6 +74,13 @@ export interface OwnerAccount {
   email: string;
 }
 
+/** One person who may check members in at one branch. */
+export interface StaffAccount {
+  locationId: string;
+  userId: string;
+  email: string;
+}
+
 /** What is left before the dashboard opens: nothing, a code, or setting one up. */
 export type SecondStep =
   | { needed: 'none' }
@@ -155,6 +162,9 @@ export interface AdminApi {
   listOwners(): Promise<OwnerAccount[]>;
   addOwner(partnerId: string, email: string): Promise<void>;
   removeOwner(partnerId: string, userId: string): Promise<void>;
+  listStaff(): Promise<StaffAccount[]>;
+  addStaff(locationId: string, email: string): Promise<void>;
+  removeStaff(locationId: string, userId: string): Promise<void>;
   listFlaggedVisits(): Promise<FlaggedVisit[]>;
   /** Null until an administrator sets it. */
   gymShare(): Promise<number | null>;
@@ -346,6 +356,20 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async removeOwner(partnerId, userId) {
       await call('admin_remove_owner', { p_partner: partnerId, p_user: userId });
+    },
+    async listStaff() {
+      const rows = await call<Row[]>('admin_list_staff');
+      return rows.map((row) => ({
+        locationId: row.gym_location_id!,
+        userId: row.user_id!,
+        email: row.email!,
+      }));
+    },
+    async addStaff(locationId, email) {
+      await call('admin_add_staff', { p_location: locationId, p_email: email });
+    },
+    async removeStaff(locationId, userId) {
+      await call('admin_remove_staff', { p_location: locationId, p_user: userId });
     },
     async listFlaggedVisits() {
       const rows = await call<Row[]>('admin_list_offline_rejections');
