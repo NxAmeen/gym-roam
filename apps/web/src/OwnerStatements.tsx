@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { AdminApi, StatementLine } from './api';
+import { longDay } from './dates';
 import { aed } from './money';
 
 function monthName(month: string): string {
@@ -74,6 +75,17 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
               </tfoot>
             </table>
             <p>Gyms’ share: {`${rows[0].sharePercent}%`}</p>
+            {/* One payout per business, however many branches it has. */}
+            {[...new Map(rows.map((line) => [line.partnerName, line])).values()].map((line) => {
+              const state = line.paidOn
+                ? `Paid on ${longDay(line.paidOn)}, reference ${line.reference}`
+                : 'Not paid yet';
+              return (
+                <p key={line.partnerName}>
+                  {severalBusinesses ? `${line.partnerName}: ${state}` : state}
+                </p>
+              );
+            })}
           </div>
         );
       })}

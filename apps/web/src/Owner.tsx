@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import type { AdminApi, OwnerLocation, VisitCount } from './api';
+import { uaeDay } from './dates';
 import { Field } from './Field';
 import { OwnerStatements } from './OwnerStatements';
 
 const rangeProblem = 'Choose an end date after the start, at most 92 days apart.';
-
-// The date in the UAE, as YYYY-MM-DD, some days ago.
-function uaeDay(daysAgo: number): string {
-  const moment = new Date(Date.now() - daysAgo * 86_400_000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(moment);
-}
 
 function uaeTime(moment: string): string {
   return new Intl.DateTimeFormat('en-GB', {

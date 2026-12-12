@@ -121,6 +121,11 @@ export interface SettlementPartner {
   legalName: string;
   paidVisits: number;
   netAmount: number;
+  settlementId: string;
+  /** Null until a payout is recorded, or after it is cancelled. */
+  payoutId: string | null;
+  paidOn: string | null;
+  reference: string | null;
 }
 
 /** One branch's share of an approved month, as its owner sees it. */
@@ -132,6 +137,8 @@ export interface StatementLine {
   branchName: string;
   paidVisits: number;
   amount: number;
+  paidOn: string | null;
+  reference: string | null;
 }
 
 /** What the screens need. Tests replace it with a fake. */
@@ -174,6 +181,8 @@ export interface AdminApi {
   settlementPartners(runId: string): Promise<SettlementPartner[]>;
   calculateSettlement(month: string): Promise<void>;
   approveSettlement(runId: string): Promise<void>;
+  recordPayout(settlementId: string, paidOn: string, reference: string): Promise<void>;
+  cancelPayout(payoutId: string, reason: string): Promise<void>;
 }
 
 // Adding and editing a workout send the same values.
@@ -331,6 +340,8 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
           branch_name: string;
           paid_visits: number;
           amount: number;
+          paid_on: string | null;
+          payout_reference: string | null;
         }[]
       >('owner_statements');
       return rows.map((row) => ({
@@ -341,6 +352,8 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         branchName: row.branch_name,
         paidVisits: row.paid_visits,
         amount: row.amount,
+        paidOn: row.paid_on,
+        reference: row.payout_reference,
       }));
     },
     async listOwners() {
@@ -430,13 +443,26 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async settlementPartners(runId) {
       const rows = await call<
-        { partner_id: string; legal_name: string; paid_visits: number; net_amount: number }[]
+        {
+          partner_id: string;
+          legal_name: string;
+          paid_visits: number;
+          net_amount: number;
+          settlement_id: string;
+          payout_id: string | null;
+          paid_on: string | null;
+          payout_reference: string | null;
+        }[]
       >('admin_settlement_partners', { p_run: runId });
       return rows.map((row) => ({
         partnerId: row.partner_id,
         legalName: row.legal_name,
         paidVisits: row.paid_visits,
         netAmount: row.net_amount,
+        settlementId: row.settlement_id,
+        payoutId: row.payout_id,
+        paidOn: row.paid_on,
+        reference: row.payout_reference,
       }));
     },
     async calculateSettlement(month) {
@@ -444,6 +470,16 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async approveSettlement(runId) {
       await call('admin_approve_settlement', { p_run: runId });
+    },
+    async recordPayout(settlementId, paidOn, reference) {
+      await call('admin_record_payout', {
+        p_settlement: settlementId,
+        p_paid_on: paidOn,
+        p_reference: reference,
+      });
+    },
+    async cancelPayout(payoutId, reason) {
+      await call('admin_cancel_payout', { p_payout: payoutId, p_reason: reason });
     },
   };
 }

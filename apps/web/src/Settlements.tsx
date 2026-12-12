@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { AdminApi, SettlementPartner, SettlementRun } from './api';
 import { Field } from './Field';
+import { PayoutCell } from './PayoutCell';
 import { aed } from './money';
 
 // The month before this one on the UAE clock, as "2026-01".
@@ -24,6 +25,14 @@ function messageFor(error: unknown): string {
   if (code === 'month_not_over') return 'That month is not over yet.';
   if (code === 'already_approved') return 'That month is already approved.';
   if (code === 'invalid_share') return 'The share must be more than 0 and at most 100.';
+  if (code === 'invalid_date') return 'Choose a date from the approval day up to today.';
+  if (code === 'invalid_reference') return 'Enter the bank reference, up to 100 characters.';
+  if (code === 'looks_like_iban')
+    return 'That looks like an account number. Enter the transfer reference instead.';
+  if (code === 'already_paid') return 'That month is already recorded as paid.';
+  if (code === 'already_cancelled') return 'That payout is already cancelled.';
+  if (code === 'nothing_to_pay') return 'There is nothing to pay this gym.';
+  if (code === 'reason_required') return 'Give a reason for cancelling.';
   return 'Something went wrong. Try again.';
 }
 
@@ -82,6 +91,19 @@ export function Settlements({ api }: { api: AdminApi }) {
     void act(() => api.setGymShare(Number(share)), false);
   };
 
+  // A refused payout keeps what was typed. Reload only if the page is out of date.
+  const payout = async (action: () => Promise<void>) => {
+    setProblem('');
+    try {
+      await action();
+    } catch (error) {
+      setProblem(messageFor(error));
+      const code = (error as { message?: string })?.message;
+      if (code !== 'already_paid' && code !== 'already_cancelled') return;
+    }
+    await load();
+  };
+
   const run = result?.run;
   const approved = run?.status === 'approved';
 
@@ -120,6 +142,7 @@ export function Settlements({ api }: { api: AdminApi }) {
                     <th>Gym business</th>
                     <th>Paid visits</th>
                     <th>Owed</th>
+                    {approved && <th>Payout</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -128,6 +151,20 @@ export function Settlements({ api }: { api: AdminApi }) {
                       <td>{partner.legalName}</td>
                       <td>{partner.paidVisits}</td>
                       <td>{aed(partner.netAmount)}</td>
+                      {approved && (
+                        <td className="payout">
+                          <PayoutCell
+                            key={partner.payoutId ?? partner.settlementId}
+                            partner={partner}
+                            onRecord={(settlementId, paidOn, reference) =>
+                              void payout(() => api.recordPayout(settlementId, paidOn, reference))
+                            }
+                            onCancel={(payoutId, reason) =>
+                              void payout(() => api.cancelPayout(payoutId, reason))
+                            }
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
