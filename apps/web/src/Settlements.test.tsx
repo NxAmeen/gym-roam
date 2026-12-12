@@ -56,11 +56,13 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     setGymShare: vi.fn(async () => {}),
     settlementRun: vi.fn(async () => draft),
     settlementPartners: vi.fn(async () => [
-      { partnerId: 'p1', legalName: 'Partner One', paidVisits: 8, netAmount: 204.17 },
-      { partnerId: 'p2', legalName: 'Partner Two', paidVisits: 3, netAmount: 75.83 },
+      { partnerId: 'p1', legalName: 'Partner One', paidVisits: 8, netAmount: 204.17, settlementId: 's-p1', payoutId: null, paidOn: null, reference: null },
+      { partnerId: 'p2', legalName: 'Partner Two', paidVisits: 3, netAmount: 75.83, settlementId: 's-p2', payoutId: null, paidOn: null, reference: null },
     ]),
     calculateSettlement: vi.fn(async () => {}),
     approveSettlement: vi.fn(async () => {}),
+    recordPayout: vi.fn(async () => {}),
+    cancelPayout: vi.fn(async () => {}),
     ownerStatements: vi.fn(async () => []),
     ...overrides,
   };

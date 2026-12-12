@@ -142,3 +142,9 @@ section[aria-label='Monthly statements'] table {
 .desk-staff h4 {
   margin: 0.25rem 0;
 }
+
+/* The payout state sits above its button or form. */
+.payout > span {
+  display: block;
+  margin-bottom: 0.35rem;
+}

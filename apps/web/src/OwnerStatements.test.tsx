@@ -14,6 +14,8 @@ const line: StatementLine = {
   branchName: 'Marina',
   paidVisits: 7,
   amount: 180.84,
+  paidOn: null,
+  reference: null,
 };
 
 // The component only reads statements, so the fake has nothing else.
@@ -50,6 +52,30 @@ describe('owner statements', () => {
     await screen.findByRole('table', { name: 'January 2026' });
     expect(screen.getByRole('row', { name: /Marina, Test Fitness/ })).toBeTruthy();
     expect(screen.getByRole('row', { name: /Reem, Other Gyms/ })).toBeTruthy();
+  });
+
+  it('says when a month is not paid yet', async () => {
+    showing([line]);
+
+    await screen.findByText('Not paid yet');
+  });
+
+  it('shows the date and reference of a payout once, not per branch', async () => {
+    const paid = { ...line, paidOn: '2026-12-05', reference: 'REF-1' };
+    showing([paid, { ...paid, locationId: 'l2', branchName: 'JLT' }]);
+
+    await screen.findByText('Paid on 5 December 2026, reference REF-1');
+    expect(screen.queryByText('Not paid yet')).toBeNull();
+  });
+
+  it('says which business was paid when the owner has more than one', async () => {
+    showing([
+      { ...line, paidOn: '2026-12-05', reference: 'REF-1' },
+      { ...line, partnerName: 'Other Gyms', locationId: 'l9', branchName: 'Reem' },
+    ]);
+
+    await screen.findByText('Test Fitness: Paid on 5 December 2026, reference REF-1');
+    expect(screen.getByText('Other Gyms: Not paid yet')).toBeTruthy();
   });
 
   it('explains how visits are counted', async () => {
