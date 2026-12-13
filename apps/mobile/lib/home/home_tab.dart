@@ -10,6 +10,9 @@ import '../format.dart';
 import '../membership/membership_screen.dart';
 import '../membership/membership_service.dart';
 import '../theme.dart';
+import '../workouts/program_card.dart';
+import '../workouts/program_screen.dart';
+import '../workouts/workout_detail_screen.dart';
 import '../workouts/workout_service.dart';
 
 /// Longer tracks than this are too thin to read, so they are left out.
@@ -46,6 +49,9 @@ class _HomeTabState extends State<HomeTab> {
   // A failure only hides the membership line.
   late Future<Membership?> _membership = _loadMembership();
 
+  // A failure only hides the program card.
+  late Future<MyProgram?> _myProgram = _loadMyProgram();
+
   // A failure here only hides the staff button; the member can still check in.
   // Without a connection, the gyms remembered from last time are used.
   late final Future<List<StaffLocation>> _staffLocations =
@@ -63,6 +69,9 @@ class _HomeTabState extends State<HomeTab> {
       .then<Membership?>((membership) => membership)
       .catchError((Object _) => null);
 
+  Future<MyProgram?> _loadMyProgram() =>
+      widget.workoutService.loadMyProgram().catchError((Object _) => null);
+
   /// A visit may have been recorded or the membership changed meanwhile.
   Future<void> _open(Widget screen) async {
     await Navigator.of(context).push(
@@ -72,7 +81,61 @@ class _HomeTabState extends State<HomeTab> {
     setState(() {
       _progress = _loadProgress();
       _membership = _loadMembership();
+      _myProgram = _loadMyProgram();
     });
+  }
+
+  /// One tap to the workout to do now. A finished or paused program, or a
+  /// next workout that is no longer listed, opens the program page instead.
+  Future<void> _openProgram(MyProgram current) async {
+    final nextId = current.nextWorkoutId;
+    Workout? next;
+    if (!current.finished && current.available && nextId != null) {
+      try {
+        final workouts = await widget.workoutService.loadWorkouts();
+        for (final workout in workouts) {
+          if (workout.id == nextId) next = workout;
+        }
+      } catch (_) {
+        // The program page still works; it loads what it needs.
+      }
+    }
+    if (!mounted) return;
+    await _open(
+      next != null
+          ? WorkoutDetailScreen(workoutService: widget.workoutService, workout: next)
+          : ProgramScreen(
+              workoutService: widget.workoutService,
+              program: current.program,
+              current: current,
+            ),
+    );
+  }
+
+  Widget _programCard() {
+    return FutureBuilder<MyProgram?>(
+      future: _myProgram,
+      builder: (context, programSnapshot) {
+        final current = programSnapshot.data;
+        if (current == null) return const SizedBox.shrink();
+        return FutureBuilder<Membership?>(
+          future: _membership,
+          builder: (context, membershipSnapshot) {
+            // After a membership ends the workouts cannot be opened, so the
+            // card only shows the progress kept.
+            final member = membershipSnapshot.data?.isMember ?? false;
+            return Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: ProgramCard(
+                current: current,
+                onTap: member ? () => _openProgram(current) : null,
+                finishedText: 'Finished. Choose another program in Workouts.',
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _reloadProfile() {
@@ -452,6 +515,7 @@ class _HomeTabState extends State<HomeTab> {
                           children: [
                             _weekCounts(),
                             _checkInCard(),
+                            _programCard(),
                             _membershipLine(),
                           ],
                         ),

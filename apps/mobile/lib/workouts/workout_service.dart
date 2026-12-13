@@ -104,6 +104,7 @@ class MyProgram {
     required this.done,
     required this.total,
     this.nextWeek,
+    this.nextWorkoutId,
     this.nextTitle,
     required this.available,
   });
@@ -117,6 +118,7 @@ class MyProgram {
 
   /// Null when every workout is done.
   final int? nextWeek;
+  final String? nextWorkoutId;
   final String? nextTitle;
 
   /// False while the program is not approved or waits on a workout.
@@ -259,6 +261,7 @@ class SupabaseWorkoutService implements WorkoutService {
       done: row['done'] as int,
       total: row['total'] as int,
       nextWeek: row['next_week'] as int?,
+      nextWorkoutId: row['next_workout_id'] as String?,
       nextTitle: row['next_title'] as String?,
       available: row['available'] as bool,
     );
