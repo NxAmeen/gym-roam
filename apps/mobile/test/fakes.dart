@@ -147,7 +147,18 @@ class FakeWorkoutService implements WorkoutService {
     this.history = const [],
     this.loadError,
     this.logError,
+    this.progress = Progress.none,
+    this.progressError,
   });
+
+  Progress progress;
+  final Object? progressError;
+
+  @override
+  Future<Progress> loadProgress() async {
+    if (progressError != null) throw progressError!;
+    return progress;
+  }
 
   final bool member;
   final List<Workout> workouts;
