@@ -39,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Welcome, Member A'), findsOneWidget);
+    expect(find.text('Hi Member A'), findsOneWidget);
   });
 
   testWidgets('starts on the home screen when already signed in', (tester) async {

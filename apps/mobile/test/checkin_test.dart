@@ -163,7 +163,7 @@ void main() {
     testWidgets('members can show a code but not verify', (tester) async {
       await pumpHome(tester, FakeCheckInService());
 
-      expect(find.text('Show check-in code'), findsOneWidget);
+      expect(find.text('Check in'), findsOneWidget);
       expect(find.text('Verify a member'), findsNothing);
     });
 

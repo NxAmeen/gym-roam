@@ -24,6 +24,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> openConfirmation(WidgetTester tester) async {
+  await tapVisible(tester, find.text('Profile'));
   await tapVisible(tester, find.text('Edit profile'));
   await tapVisible(tester, find.widgetWithText(TextButton, 'Delete account'));
 }
@@ -63,7 +64,7 @@ void main() {
 
     expect(service.deletionRequests, 1);
     expect(find.text(notice), findsOneWidget);
-    expect(find.text('Welcome, Member A'), findsOneWidget);
+    expect(find.text('Hi Member A'), findsOneWidget);
   });
 
   testWidgets('no notice when nothing was requested', (tester) async {
@@ -91,7 +92,8 @@ void main() {
         FakeAuthService(
             profile: {'full_name': 'Member A', 'deletion_requested_at': requestedAt}));
 
-    await tapVisible(tester, find.text('Edit profile'));
+    await tapVisible(tester, find.text('Profile'));
+  await tapVisible(tester, find.text('Edit profile'));
 
     expect(find.text('Delete account'), findsNothing);
   });

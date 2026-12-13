@@ -96,12 +96,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HomeScreen(authService: service, gymService: FakeGymService(), membershipService: FakeMembershipService(), workoutService: FakeWorkoutService(), checkInService: FakeCheckInService())));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
     await tester.enterText(nameField, 'Member Z');
     await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome, Member Z'), findsOneWidget);
+    expect(find.text('Hi Member Z'), findsOneWidget);
   });
 }

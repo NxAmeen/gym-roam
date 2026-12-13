@@ -76,7 +76,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Find gyms'));
+    await tester.tap(find.text('Gyms'));
     await tester.pumpAndSettle();
 
     expect(find.text('Sample Marina'), findsOneWidget);
