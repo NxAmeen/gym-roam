@@ -15,12 +15,43 @@ function uaeTime(moment: string): string {
   }).format(new Date(moment));
 }
 
+/** Every day from start to end, as YYYY-MM-DD. */
+function daysBetween(start: string, end: string): string[] {
+  const days: string[] = [];
+  for (let at = Date.parse(start); at <= Date.parse(end); at += 86_400_000) {
+    days.push(new Date(at).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+const visitWord = (visits: number) => `${visits} ${visits === 1 ? 'visit' : 'visits'}`;
+
+/** Visits per day as bars. The table below is the readable version. */
+function VisitChart({ counts, days }: { counts: VisitCount[]; days: string[] }) {
+  const perDay = new Map<string, number>();
+  for (const count of counts) perDay.set(count.day, (perDay.get(count.day) ?? 0) + count.visits);
+  const most = Math.max(1, ...perDay.values());
+  return (
+    <div className="chart" aria-hidden="true">
+      {days.map((day) => (
+        <span
+          key={day}
+          className="bar"
+          title={`${day}: ${visitWord(perDay.get(day) ?? 0)}`}
+          style={{ height: `${Math.round(((perDay.get(day) ?? 0) / most) * 100)}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function Owner({ api }: { api: AdminApi }) {
   const [branches, setBranches] = useState<OwnerLocation[]>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [from, setFrom] = useState(() => uaeDay(29));
   const [to, setTo] = useState(() => uaeDay(0));
   const [counts, setCounts] = useState<VisitCount[]>();
+  const [shown, setShown] = useState<{ from: string; to: string }>();
   const [problem, setProblem] = useState('');
   const [times, setTimes] = useState<{ title: string; list: string }>();
 
@@ -31,6 +62,7 @@ export function Owner({ api }: { api: AdminApi }) {
       setCounts(undefined);
       try {
         setCounts(await api.visitCounts(start, end));
+        setShown({ from: start, to: end });
       } catch (error) {
         const code = (error as { message?: string })?.message;
         setProblem(code === 'bad_range' ? rangeProblem : 'Could not load the visits.');
@@ -95,6 +127,23 @@ export function Owner({ api }: { api: AdminApi }) {
         {counts && counts.length > 0 && (
           <>
             <p>Total visits: {counts.reduce((sum, count) => sum + count.visits, 0)}</p>
+            {shown && <VisitChart counts={counts} days={daysBetween(shown.from, shown.to)} />}
+            <ul aria-label="Visits per branch" className="totals">
+              {branches
+                .map((branch) => ({
+                  branch,
+                  visits: counts
+                    .filter((count) => count.locationId === branch.id)
+                    .reduce((sum, count) => sum + count.visits, 0),
+                }))
+                .filter(({ visits }) => visits > 0)
+                .map(({ branch, visits }) => (
+                  <li key={branch.id}>
+                    <span>{branch.name}</span>
+                    <strong>{visitWord(visits)}</strong>
+                  </li>
+                ))}
+            </ul>
             <table>
               <thead>
                 <tr>
