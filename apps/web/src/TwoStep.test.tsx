@@ -56,6 +56,10 @@ function fakeApi(step: SecondStep, overrides: Partial<AdminApi> = {}): AdminApi 
     addOwner: vi.fn(async () => {}),
     removeOwner: vi.fn(async () => {}),
     listFlaggedVisits: vi.fn(async () => []),
+    listPrograms: vi.fn(async () => []),
+    addProgram: vi.fn(async () => {}),
+    updateProgram: vi.fn(async () => {}),
+    setProgramStatus: vi.fn(async () => {}),
     ...overrides,
   };
 }

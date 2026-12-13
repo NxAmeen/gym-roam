@@ -149,7 +149,58 @@ class FakeWorkoutService implements WorkoutService {
     this.logError,
     this.progress = Progress.none,
     this.progressError,
+    this.programs = const [],
+    this.programSlots = const {},
+    this.myProgram,
+    this.programError,
+    this.startError,
   });
+
+  final List<Program> programs;
+  final Map<String, List<ProgramSlot>> programSlots;
+  MyProgram? myProgram;
+  final Object? programError;
+  final Object? startError;
+  final List<String> started = [];
+  int stops = 0;
+
+  @override
+  Future<List<Program>> loadPrograms() async {
+    if (programError != null) throw programError!;
+    return programs;
+  }
+
+  @override
+  Future<List<ProgramSlot>> loadProgramWorkouts(String programId) async =>
+      programSlots[programId] ?? const [];
+
+  @override
+  Future<MyProgram?> loadMyProgram() async => myProgram;
+
+  @override
+  Future<void> startProgram(String programId) async {
+    if (startError != null) throw startError!;
+    started.add(programId);
+    final program = programs.firstWhere((p) => p.id == programId);
+    final slots = programSlots[programId] ?? const [];
+    myProgram = MyProgram(
+      programId: program.id,
+      title: program.title,
+      level: program.level,
+      weeks: program.weeks,
+      done: 0,
+      total: slots.length,
+      nextWeek: slots.isEmpty ? null : slots.first.week,
+      nextTitle: slots.isEmpty ? null : slots.first.workout.title,
+      available: true,
+    );
+  }
+
+  @override
+  Future<void> stopProgram() async {
+    stops++;
+    myProgram = null;
+  }
 
   Progress progress;
   final Object? progressError;
