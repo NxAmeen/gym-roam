@@ -154,6 +154,7 @@ class FakeWorkoutService implements WorkoutService {
     this.myProgram,
     this.programError,
     this.startError,
+    this.myProgramError,
   });
 
   final List<Program> programs;
@@ -161,6 +162,7 @@ class FakeWorkoutService implements WorkoutService {
   MyProgram? myProgram;
   final Object? programError;
   final Object? startError;
+  final Object? myProgramError;
   final List<String> started = [];
   int stops = 0;
 
@@ -175,7 +177,10 @@ class FakeWorkoutService implements WorkoutService {
       programSlots[programId] ?? const [];
 
   @override
-  Future<MyProgram?> loadMyProgram() async => myProgram;
+  Future<MyProgram?> loadMyProgram() async {
+    if (myProgramError != null) throw myProgramError!;
+    return myProgram;
+  }
 
   @override
   Future<void> startProgram(String programId) async {
@@ -191,6 +196,7 @@ class FakeWorkoutService implements WorkoutService {
       done: 0,
       total: slots.length,
       nextWeek: slots.isEmpty ? null : slots.first.week,
+      nextWorkoutId: slots.isEmpty ? null : slots.first.workout.id,
       nextTitle: slots.isEmpty ? null : slots.first.workout.title,
       available: true,
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'history_screen.dart';
+import 'program_card.dart';
 import 'program_screen.dart';
 import 'workout_detail_screen.dart';
 import 'workout_service.dart';
@@ -80,7 +81,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
           final current = data.current;
           final card = current == null
               ? null
-              : _ProgramCard(
+              : ProgramCard(
                   current: current,
                   onTap: data.member ? () => _openProgram(current.program, current) : null,
                 );
@@ -144,71 +145,6 @@ class _Heading extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(fontFamily: condensedFont, fontWeight: FontWeight.w700, fontSize: 22),
-      ),
-    );
-  }
-}
-
-/// The program the person follows: what is next and how far they have got.
-class _ProgramCard extends StatelessWidget {
-  const _ProgramCard({required this.current, this.onTap});
-
-  final MyProgram current;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final String status;
-    if (current.finished) {
-      status = 'Finished. Choose another program below.';
-    } else if (!current.available) {
-      status = 'This program is not available right now.';
-    } else {
-      status = 'Week ${current.nextWeek}, next: ${current.nextTitle}';
-    }
-    const onCard = Colors.white;
-    return Material(
-      color: AppColors.cobalt,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Your program', style: TextStyle(color: Colors.white70)),
-              const SizedBox(height: 4),
-              Text(
-                current.title,
-                style: const TextStyle(
-                  fontFamily: condensedFont,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 28,
-                  color: onCard,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(status, style: const TextStyle(color: onCard, fontSize: 16)),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: current.total == 0 ? 0 : current.done / current.total,
-                  minHeight: 8,
-                  color: AppColors.tangerine,
-                  backgroundColor: Colors.white24,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${current.done} of ${current.total} done',
-                style: const TextStyle(color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
