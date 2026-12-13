@@ -16,6 +16,8 @@ Future<void> openMembership(WidgetTester tester, FakeMembershipService service) 
     ),
   ));
   await tester.pumpAndSettle();
+  await tester.tap(find.text('Profile'));
+  await tester.pumpAndSettle();
   final button = find.text('My membership');
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();

@@ -2,18 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_service.dart';
 import '../checkin/checkin_service.dart';
-import '../checkin/member_code_screen.dart';
-import '../checkin/offline_desk.dart';
-import '../checkin/staff_checkin_screen.dart';
-import '../format.dart';
 import '../gyms/gym_service.dart';
 import '../gyms/gyms_screen.dart';
-import '../membership/membership_screen.dart';
 import '../membership/membership_service.dart';
-import '../profile/profile_screen.dart';
+import '../profile/profile_tab.dart';
 import '../workouts/workout_service.dart';
 import '../workouts/workouts_screen.dart';
+import 'home_tab.dart';
 
+/// The signed-in app: the bottom menu and the four places it leads to.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -35,226 +32,62 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Future<Map<String, dynamic>?> _profile = widget.authService
-      .loadOwnProfile();
+  int _tab = 0;
 
-  // A failure only hides the streak line.
-  late Future<Progress?> _progress = _loadProgress();
+  void _select(int tab) => setState(() => _tab = tab);
 
-  Future<Progress?> _loadProgress() => widget.workoutService
-      .loadProgress()
-      .then<Progress?>((progress) => progress)
-      .catchError((Object _) => null);
-
-  Widget _streakLine() {
-    return FutureBuilder<Progress?>(
-      future: _progress,
-      builder: (context, snapshot) {
-        final progress = snapshot.data;
-        if (progress == null) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            progress.currentStreak == 0
-                ? 'Train this week to start a streak'
-                : '${progress.currentStreak}-week streak',
-          ),
-        );
-      },
-    );
-  }
-
-  /// A workout may have been logged there, so the streak is asked for again.
-  Future<void> _openWorkouts() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => WorkoutsScreen(workoutService: widget.workoutService),
-      ),
-    );
-    if (!mounted) return;
-    setState(() {
-      _progress = _loadProgress();
-    });
-  }
-
-  // A failure here only hides the staff button; the member can still check in.
-  // Without a connection, the gyms remembered from last time are used.
-  late final Future<List<StaffLocation>> _staffLocations =
-      OfflineDesk(widget.checkInService)
-          .staffLocations()
-          .catchError((Object _) => const <StaffLocation>[]);
-
-  /// Shown only to gym staff.
-  Widget _staffButton() {
-    return FutureBuilder<List<StaffLocation>>(
-      future: _staffLocations,
-      builder: (context, staff) {
-        final locations = staff.data ?? const <StaffLocation>[];
-        if (locations.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: FilledButton.tonal(
-            onPressed: () => _open(
-              StaffCheckInScreen(
-                checkInService: widget.checkInService,
-                locations: locations,
-              ),
-            ),
-            child: const Text('Verify a member'),
-          ),
-        );
-      },
-    );
-  }
-
-  void _open(Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-  }
-
-  Future<void> _editProfile() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => ProfileScreen(authService: widget.authService),
-      ),
-    );
-    if (saved == true && mounted) _reloadProfile();
-  }
-
-  void _reloadProfile() {
-    setState(() {
-      _profile = widget.authService.loadOwnProfile();
-    });
-  }
-
-  Future<void> _keepAccount() async {
-    try {
-      await widget.authService.cancelAccountDeletion();
-      if (mounted) _reloadProfile();
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not cancel. Try again.')),
-      );
-    }
-  }
-
-  /// The notice shown while deletion is pending, or null if none is.
-  Widget? _deletionNotice(Map<String, dynamic> profile) {
-    final requested = DateTime.tryParse(
-      (profile['deletion_requested_at'] as String?) ?? '',
-    );
-    if (requested == null) return null;
-    final due = requested.add(const Duration(days: 10));
-    return Card(
-      margin: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Text(
-              'Your account will be deleted on '
-              '${formatDate(due)}.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            FilledButton.tonal(
-              onPressed: _keepAccount,
-              child: const Text('Keep my account'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // Only the chosen tab is built, so each visit shows fresh figures.
+  Widget _body() => switch (_tab) {
+    1 => GymsScreen(gymService: widget.gymService),
+    2 => WorkoutsScreen(workoutService: widget.workoutService),
+    3 => ProfileTab(
+      authService: widget.authService,
+      membershipService: widget.membershipService,
+      onProfileChanged: () => _select(0),
+    ),
+    _ => HomeTab(
+      authService: widget.authService,
+      checkInService: widget.checkInService,
+      membershipService: widget.membershipService,
+      workoutService: widget.workoutService,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Home'),
-        actions: [
-          TextButton(
-            onPressed: widget.authService.signOut,
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
-      body: Center(
-        child: FutureBuilder<Map<String, dynamic>?>(
-          future: _profile,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const CircularProgressIndicator();
-            }
-            if (snapshot.hasError) {
-              // Staff must still reach the desk screen without a connection.
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [const Text('Could not load your profile.'), _staffButton()],
-              );
-            }
-            final profile = snapshot.data;
-            if (profile == null) {
-              return const Text('No profile yet.');
-            }
-            final name = (profile['full_name'] as String?)?.trim();
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ?_deletionNotice(profile),
-                  Text(
-                    (name == null || name.isEmpty)
-                        ? 'Welcome'
-                        : 'Welcome, $name',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  _streakLine(),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => _open(
-                      MemberCodeScreen(
-                        checkInService: widget.checkInService,
-                        authService: widget.authService,
-                        membershipService: widget.membershipService,
-                      ),
-                    ),
-                    child: const Text('Show check-in code'),
-                  ),
-                  _staffButton(),
-                  const SizedBox(height: 12),
-                  FilledButton.tonal(
-                    onPressed: () => _open(
-                      MembershipScreen(
-                        membershipService: widget.membershipService,
-                      ),
-                    ),
-                    child: const Text('My membership'),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.tonal(
-                    onPressed: _openWorkouts,
-                    child: const Text('Workouts'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _editProfile,
-                    child: const Text('Edit profile'),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            GymsScreen(gymService: widget.gymService),
-                      ),
-                    ),
-                    child: const Text('Find gyms'),
-                  ),
-                ],
-              ),
-            );
-          },
+    // Back leads to Home first, and only then leaves the app.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _select(0);
+      },
+      child: Scaffold(
+        body: _body(),
+        bottomNavigationBar: NavigationBar(
+          backgroundColor: Colors.white,
+          selectedIndex: _tab,
+          onDestinationSelected: _select,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.location_on_outlined),
+              selectedIcon: Icon(Icons.location_on),
+              label: 'Gyms',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.fitness_center),
+              label: 'Workouts',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'Profile',
+            ),
+          ],
         ),
       ),
     );

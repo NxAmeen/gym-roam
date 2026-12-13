@@ -47,7 +47,8 @@ void main() {
   testWidgets('home shows the streak in weeks', (tester) async {
     await pumpHome(tester, FakeWorkoutService(progress: threeWeeks));
 
-    expect(find.text('3-week streak'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('weeks\nin a row'), findsOneWidget);
   });
 
   testWidgets('home shows how to start a streak when there is none', (tester) async {
@@ -59,7 +60,7 @@ void main() {
   testWidgets('a failed load hides the streak and keeps home working', (tester) async {
     await pumpHome(tester, FakeWorkoutService(progressError: Exception('boom')));
 
-    expect(find.text('Welcome, Member A'), findsOneWidget);
+    expect(find.text('Hi Member A'), findsOneWidget);
     expect(find.textContaining('streak'), findsNothing);
     expect(find.textContaining('boom'), findsNothing);
   });
@@ -79,10 +80,9 @@ void main() {
       totalVisits: 0,
     );
     await tapVisible(tester, 'Workouts');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await tapVisible(tester, 'Home');
 
-    expect(find.text('1-week streak'), findsOneWidget);
+    expect(find.text('week\nin a row'), findsOneWidget);
   });
 
   testWidgets('history shows this week, the streaks and the totals', (tester) async {

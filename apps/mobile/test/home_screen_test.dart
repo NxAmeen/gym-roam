@@ -14,7 +14,7 @@ void main() {
   testWidgets('shows a welcome message with the member name', (tester) async {
     await pumpScreen(tester, FakeAuthService(profile: {'full_name': 'Member A'}));
 
-    expect(find.text('Welcome, Member A'), findsOneWidget);
+    expect(find.text('Hi Member A'), findsOneWidget);
   });
 
   testWidgets('shows a plain welcome when the name is empty', (tester) async {
@@ -40,6 +40,8 @@ void main() {
     final service = FakeAuthService(profile: {'full_name': 'Member A'});
     await pumpScreen(tester, service);
 
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pump();
 
