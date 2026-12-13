@@ -79,6 +79,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
             children: [
               TextFormField(
                 controller: _emailController,
+                // Emails and passwords are typed left-to-right, also in Arabic.
+                textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
                 decoration: const InputDecoration(labelText: 'Email'),
@@ -92,6 +94,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _passwordController,
+                // Emails and passwords are typed left-to-right, also in Arabic.
+                textDirection: TextDirection.ltr,
                 obscureText: true,
                 autofillHints: const [AutofillHints.newPassword],
                 decoration: const InputDecoration(labelText: 'Password'),

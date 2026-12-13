@@ -226,6 +226,8 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _codeController,
+            // Codes are Latin letters and digits, typed left-to-right in any language.
+            textDirection: TextDirection.ltr,
             textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             enableSuggestions: false,
