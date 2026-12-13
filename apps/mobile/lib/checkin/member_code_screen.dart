@@ -315,6 +315,8 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
             fit: BoxFit.scaleDown,
             child: Text(
               '${code.substring(0, 4)} ${code.substring(4)}',
+              // Always read left-to-right, so the desk types it in the same order.
+              textDirection: TextDirection.ltr,
               style: const TextStyle(
                 fontFamily: condensedFont,
                 fontWeight: FontWeight.w700,

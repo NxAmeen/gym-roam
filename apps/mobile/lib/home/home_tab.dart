@@ -542,6 +542,8 @@ class StreakTrack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The steps lean forward in the reading direction, so they mirror for Arabic.
+    final lean = Directionality.of(context) == TextDirection.rtl ? 0.35 : -0.35;
     return ExcludeSemantics(
       child: Row(
         children: [
@@ -550,7 +552,7 @@ class StreakTrack extends StatelessWidget {
               child: Container(
                 height: 12,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
-                transform: Matrix4.skewX(-0.35),
+                transform: Matrix4.skewX(lean),
                 color: step < filled ? AppColors.tangerine : Colors.white24,
               ),
             ),
