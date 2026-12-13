@@ -11,7 +11,13 @@ import 'fakes.dart';
 const marina = StaffLocation(id: 'loc-1', name: 'Sample Marina');
 
 Future<void> pumpMember(WidgetTester tester, FakeCheckInService service) async {
-  await tester.pumpWidget(MaterialApp(home: MemberCodeScreen(checkInService: service)));
+  await tester.pumpWidget(MaterialApp(
+    home: MemberCodeScreen(
+      checkInService: service,
+      authService: FakeAuthService(),
+      membershipService: FakeMembershipService(),
+    ),
+  ));
   await tester.pump();
 }
 

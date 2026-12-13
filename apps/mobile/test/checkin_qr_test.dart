@@ -6,6 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 import 'fake_checkin.dart';
+import 'fakes.dart';
+
+Widget codeScreen() => MaterialApp(
+      home: MemberCodeScreen(
+        checkInService: FakeCheckInService(),
+        authService: FakeAuthService(),
+        membershipService: FakeMembershipService(),
+      ),
+    );
 
 const marina = StaffLocation(id: 'loc-1', name: 'Sample Marina');
 
@@ -32,8 +41,7 @@ Future<void> tapScan(WidgetTester tester) async {
 void main() {
   group('member QR', () {
     testWidgets('carries the same code, and follows it when replaced', (tester) async {
-      await tester.pumpWidget(
-          MaterialApp(home: MemberCodeScreen(checkInService: FakeCheckInService())));
+      await tester.pumpWidget(codeScreen());
       await tester.pump();
 
       expect(find.byType(PrettyQrView), findsOneWidget);
@@ -48,8 +56,7 @@ void main() {
     });
 
     testWidgets('is not shown once the code has expired', (tester) async {
-      await tester.pumpWidget(
-          MaterialApp(home: MemberCodeScreen(checkInService: FakeCheckInService())));
+      await tester.pumpWidget(codeScreen());
       await tester.pump();
 
       for (var i = 0; i < 60 * 7; i++) {
