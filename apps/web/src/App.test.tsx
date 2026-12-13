@@ -214,3 +214,54 @@ describe('managing gyms', () => {
     expect(screen.queryByText(/permission denied/)).toBeNull();
   });
 });
+
+describe('flagged visits count', () => {
+  const flagged = (id: string) => ({
+    id,
+    partnerName: 'Test Fitness',
+    gymName: 'Test Branch',
+    staffEmail: null,
+    seenAt: '2027-01-05T06:00:00Z',
+    reason: 'membership_inactive',
+  });
+
+  it('shows how many flagged visits are waiting, beside the menu item', async () => {
+    const api = fakeApi({ listFlaggedVisits: vi.fn(async () => [flagged('f1'), flagged('f2')]) });
+    render(<App api={api} />);
+
+    await screen.findByRole('button', { name: 'Flagged visits', description: '2 waiting' });
+  });
+
+  it('shows no count when nothing is waiting', async () => {
+    render(<App api={fakeApi()} />);
+    await business();
+
+    const item = screen.getByRole('button', { name: 'Flagged visits' });
+    expect(item.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('leaves the count off when it cannot be loaded, and the menu still works', async () => {
+    const api = fakeApi({
+      listFlaggedVisits: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValue([]),
+    });
+    render(<App api={api} />);
+    await business();
+
+    const item = screen.getByRole('button', { name: 'Flagged visits' });
+    expect(item.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText(/boom/)).toBeNull();
+    click('Flagged visits');
+    expect(item.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('does not ask a gym owner for flagged visits', async () => {
+    const api = fakeApi({ isAdmin: vi.fn(async () => false), isOwner: vi.fn(async () => true) });
+    render(<App api={api} />);
+    await screen.findByRole('region', { name: 'Your branches' });
+
+    expect(api.listFlaggedVisits).not.toHaveBeenCalled();
+  });
+});

@@ -93,4 +93,58 @@ void main() {
     expect(find.textContaining('boom'), findsNothing);
     expect(find.textContaining('No active membership'), findsNothing);
   });
+
+  group('join screen', () {
+    const offer = Membership(
+      isMember: false,
+      planName: 'Monthly, unlimited (sample price)',
+      price: 299,
+      currency: 'AED',
+    );
+
+    testWidgets('someone without a membership sees what is included', (tester) async {
+      await openMembership(tester, FakeMembershipService(membership: offer));
+
+      expect(find.text('One membership, every partner gym'), findsOneWidget);
+      expect(find.text('Monthly, unlimited (sample price)'), findsOneWidget);
+      expect(find.text('Check in at any partner gym in all seven Emirates'), findsOneWidget);
+      expect(find.text('Show one code at the desk. No paper cards'), findsOneWidget);
+      expect(find.text('Workouts, history and weekly streaks'), findsOneWidget);
+    });
+
+    testWidgets('the Join button is switched off until payments open', (tester) async {
+      await openMembership(tester, FakeMembershipService(membership: offer));
+
+      final join = find.widgetWithText(FilledButton, 'Join');
+      await tester.ensureVisible(join);
+      expect(tester.widget<FilledButton>(join).onPressed, isNull);
+      expect(find.text('Payments are not open yet.'), findsOneWidget);
+    });
+
+    testWidgets('a member sees no Join button', (tester) async {
+      await openMembership(tester, FakeMembershipService(membership: active));
+
+      expect(find.widgetWithText(FilledButton, 'Join'), findsNothing);
+      expect(find.text('One membership, every partner gym'), findsNothing);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      tester.view.physicalSize = const Size(640, 1136);
+      tester.view.devicePixelRatio = 2;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await openMembership(tester, FakeMembershipService(membership: offer));
+
+      expect(tester.takeException(), isNull);
+      // The list builds lazily, so scroll down until the button is built.
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Join'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

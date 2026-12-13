@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 
 import type {
   AdminApi,
@@ -31,6 +31,7 @@ type Access = 'loading' | 'signedOut' | 'none' | 'secondStep' | 'admin' | 'owner
 export function App({ api }: { api: AdminApi }) {
   const [access, setAccess] = useState<Access>('loading');
   const [step, setStep] = useState<Exclude<SecondStep, { needed: 'none' }>>();
+  const [section, setSection] = useState<Section>('Gyms');
 
   const check = useCallback(async () => {
     try {
@@ -60,49 +61,103 @@ export function App({ api }: { api: AdminApi }) {
   if (access === 'signedOut') return <SignIn api={api} onSignedIn={check} />;
 
   return (
-    <main>
-      <header>
-        <h1>
-          {access === 'owner' && 'Your gym visits'}
-          {access === 'admin' && 'Gym administration'}
-          {access === 'secondStep' && 'Two-step sign-in'}
-          {access === 'none' && 'Gym dashboard'}
-        </h1>
-        <button type="button" onClick={signOut}>
-          Sign out
-        </button>
-      </header>
-      {access === 'secondStep' && step && <TwoStep api={api} step={step} onDone={check} />}
-      {access === 'admin' && <Sections api={api} />}
-      {access === 'owner' && <Owner api={api} />}
-      {access === 'none' && <p>This account is not an administrator or a gym owner.</p>}
-    </main>
+    <div className="shell">
+      <aside className="sidebar">
+        <p className="brand">Gym Roam</p>
+        {access === 'admin' && (
+          <AdminMenu api={api} section={section} onSelect={setSection} />
+        )}
+        <div className="account">
+          <span>{roleNames[access]}</span>
+          <button type="button" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <h1>
+            {access === 'owner' && 'Your gym visits'}
+            {access === 'admin' && 'Gym administration'}
+            {access === 'secondStep' && 'Two-step sign-in'}
+            {access === 'none' && 'Gym dashboard'}
+          </h1>
+        </header>
+        {access === 'secondStep' && step && <TwoStep api={api} step={step} onDone={check} />}
+        {access === 'admin' && (
+          <>
+            {section === 'Gyms' && <Gyms api={api} />}
+            {section === 'Workouts' && <Workouts api={api} />}
+            {section === 'Flagged visits' && <Flagged api={api} />}
+            {section === 'Settlements' && <Settlements api={api} />}
+          </>
+        )}
+        {access === 'owner' && <Owner api={api} />}
+        {access === 'none' && <p>This account is not an administrator or a gym owner.</p>}
+      </main>
+    </div>
   );
 }
 
-const sections = ['Gyms', 'Workouts', 'Flagged visits', 'Settlements'] as const;
+const roleNames: Record<Exclude<Access, 'loading' | 'signedOut'>, string> = {
+  admin: 'Administrator',
+  owner: 'Gym owner',
+  secondStep: 'Signing in',
+  none: 'No access',
+};
 
-function Sections({ api }: { api: AdminApi }) {
-  const [section, setSection] = useState<(typeof sections)[number]>('Gyms');
+const sections = ['Gyms', 'Workouts', 'Flagged visits', 'Settlements'] as const;
+type Section = (typeof sections)[number];
+
+function AdminMenu({
+  api,
+  section,
+  onSelect,
+}: {
+  api: AdminApi;
+  section: Section;
+  onSelect: (section: Section) => void;
+}) {
+  const [waiting, setWaiting] = useState(0);
+  const countId = useId();
+
+  useEffect(() => {
+    // Only a hint for the menu. If it fails, the count is left off.
+    Promise.resolve()
+      .then(() => api.listFlaggedVisits())
+      .then((visits) => setWaiting(visits.length))
+      .catch(() => setWaiting(0));
+  }, [api]);
+
   return (
-    <>
-      <nav>
-        {sections.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={section === name ? 'page' : undefined}
-            onClick={() => setSection(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      {section === 'Gyms' && <Gyms api={api} />}
-      {section === 'Workouts' && <Workouts api={api} />}
-      {section === 'Flagged visits' && <Flagged api={api} />}
-      {section === 'Settlements' && <Settlements api={api} />}
-    </>
+    <nav aria-label="Sections">
+      {sections.map((name) => {
+        const counted = name === 'Flagged visits' && waiting > 0;
+        return (
+          <Fragment key={name}>
+            <button
+              type="button"
+              aria-current={section === name ? 'page' : undefined}
+              aria-describedby={counted ? countId : undefined}
+              onClick={() => onSelect(name)}
+            >
+              {name}
+              {counted && (
+                <span className="badge" aria-hidden="true">
+                  {waiting}
+                </span>
+              )}
+            </button>
+            {/* Read out as the button's description, so its name stays "Flagged visits". */}
+            {counted && (
+              <span className="visually-hidden" id={countId}>
+                {`${waiting} waiting`}
+              </span>
+            )}
+          </Fragment>
+        );
+      })}
+    </nav>
   );
 }
 

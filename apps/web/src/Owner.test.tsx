@@ -113,6 +113,32 @@ describe('gym owner', () => {
     expect(screen.getByRole('row', { name: /2027-01-06 Marina 1/ })).toBeTruthy();
   });
 
+  it('totals visits per branch for the chosen dates', async () => {
+    render(<App api={fakeApi()} />);
+
+    const list = within(await screen.findByRole('list', { name: 'Visits per branch' }));
+    expect(list.getByText('Marina')).toBeTruthy();
+    expect(list.getByText('3 visits')).toBeTruthy();
+  });
+
+  it('draws one bar per day in the chosen dates, empty days included', async () => {
+    const { container } = render(<App api={fakeApi()} />);
+    await screen.findByText('Total visits: 3');
+
+    type('From', '2027-01-04');
+    type('To', '2027-01-07');
+    click('Show visits');
+
+    await waitFor(() => expect(container.querySelectorAll('.chart .bar')).toHaveLength(4));
+    const chart = container.querySelector('.chart');
+    // The table below is the readable version, so screen readers skip the picture.
+    expect(chart?.getAttribute('aria-hidden')).toBe('true');
+    const heights = [...container.querySelectorAll<HTMLElement>('.chart .bar')].map(
+      (bar) => bar.style.height,
+    );
+    expect(heights).toEqual(['0%', '100%', '50%', '0%']);
+  });
+
   it('asks for the chosen dates', async () => {
     const api = fakeApi();
     render(<App api={api} />);
