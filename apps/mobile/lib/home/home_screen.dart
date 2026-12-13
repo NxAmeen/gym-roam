@@ -213,7 +213,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => _open(
-                      MemberCodeScreen(checkInService: widget.checkInService),
+                      MemberCodeScreen(
+                        checkInService: widget.checkInService,
+                        authService: widget.authService,
+                        membershipService: widget.membershipService,
+                      ),
                     ),
                     child: const Text('Show check-in code'),
                   ),

@@ -8,6 +8,7 @@ import 'config.dart';
 import 'gyms/gym_service.dart';
 import 'home/home_screen.dart';
 import 'membership/membership_service.dart';
+import 'theme.dart';
 import 'workouts/workout_service.dart';
 
 Future<void> main() async {
@@ -62,8 +63,8 @@ class GymApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Gym Platform',
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      title: appName,
+      theme: appTheme(),
       home: StreamBuilder<bool>(
         stream: authChanges,
         initialData: initiallySignedIn,

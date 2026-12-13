@@ -16,9 +16,10 @@ Future<void> pumpGyms(WidgetTester tester, FakeGymService service) async {
 }
 
 Future<void> chooseEmirate(WidgetTester tester, String choice) async {
-  await tester.tap(find.byType(DropdownButtonFormField<String>));
+  final chip = find.widgetWithText(ChoiceChip, choice);
+  await tester.ensureVisible(chip);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(choice).last);
+  await tester.tap(chip);
   await tester.pumpAndSettle();
 }
 
@@ -40,7 +41,7 @@ void main() {
     expect(find.text('Sample Marina'), findsOneWidget);
     expect(find.text('Sample Corniche'), findsNothing);
 
-    await chooseEmirate(tester, 'All Emirates');
+    await chooseEmirate(tester, 'All');
     expect(service.lastEmirate, isNull);
     expect(find.text('Sample Corniche'), findsOneWidget);
   });

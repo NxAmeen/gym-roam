@@ -62,6 +62,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Barlow, SIL Open Font License. The licence ships with the app.
+  assets:
+    - assets/fonts/ofl.txt
+  fonts:
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/barlow-regular.ttf
+        - asset: assets/fonts/barlow-medium.ttf
+          weight: 500
+        - asset: assets/fonts/barlow-bold.ttf
+          weight: 700
+    - family: BarlowCondensed
+      fonts:
+        - asset: assets/fonts/barlowcondensed-bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
