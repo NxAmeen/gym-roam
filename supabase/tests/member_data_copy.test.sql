@@ -53,8 +53,8 @@ select set_config('test.copy', public.my_data()::text, true);
 -- 2-3. The four parts, and the profile with its consent record.
 select results_eq(
   $$select k from jsonb_object_keys(current_setting('test.copy')::jsonb) k order by k$$,
-  $$values ('generated_at'::text), ('memberships'), ('profile'), ('visits'), ('workouts')$$,
-  'the copy has the profile, memberships, visits and workouts');
+  $$values ('generated_at'::text), ('memberships'), ('profile'), ('programs'), ('visits'), ('workouts')$$,
+  'the copy has the profile, memberships, programs, visits and workouts');
 select is(
   current_setting('test.copy')::jsonb -> 'profile' ->> 'full_name'
     || ' | ' || (current_setting('test.copy')::jsonb -> 'profile' ->> 'email')
