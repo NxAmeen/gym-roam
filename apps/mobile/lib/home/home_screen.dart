@@ -38,6 +38,45 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<Map<String, dynamic>?> _profile = widget.authService
       .loadOwnProfile();
 
+  // A failure only hides the streak line.
+  late Future<Progress?> _progress = _loadProgress();
+
+  Future<Progress?> _loadProgress() => widget.workoutService
+      .loadProgress()
+      .then<Progress?>((progress) => progress)
+      .catchError((Object _) => null);
+
+  Widget _streakLine() {
+    return FutureBuilder<Progress?>(
+      future: _progress,
+      builder: (context, snapshot) {
+        final progress = snapshot.data;
+        if (progress == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            progress.currentStreak == 0
+                ? 'Train this week to start a streak'
+                : '${progress.currentStreak}-week streak',
+          ),
+        );
+      },
+    );
+  }
+
+  /// A workout may have been logged there, so the streak is asked for again.
+  Future<void> _openWorkouts() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkoutsScreen(workoutService: widget.workoutService),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _progress = _loadProgress();
+    });
+  }
+
   // A failure here only hides the staff button; the member can still check in.
   // Without a connection, the gyms remembered from last time are used.
   late final Future<List<StaffLocation>> _staffLocations =
@@ -170,6 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         : 'Welcome, $name',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
+                  _streakLine(),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => _open(
@@ -189,9 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   FilledButton.tonal(
-                    onPressed: () => _open(
-                      WorkoutsScreen(workoutService: widget.workoutService),
-                    ),
+                    onPressed: _openWorkouts,
                     child: const Text('Workouts'),
                   ),
                   const SizedBox(height: 12),
