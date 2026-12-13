@@ -52,6 +52,34 @@ export interface Workout extends NewWorkout {
   status: 'pending' | 'approved' | 'hidden';
 }
 
+/** A program as the form sends it: each week is a list of workout ids, in order. */
+export interface NewProgram {
+  title: string;
+  level: Workout['level'];
+  source: Workout['source'];
+  weeks: string[][];
+}
+
+export interface ProgramWorkout {
+  week: number;
+  position: number;
+  workoutId: string;
+  title: string;
+  status: Workout['status'];
+}
+
+export interface Program {
+  id: string;
+  title: string;
+  level: Workout['level'];
+  source: Workout['source'];
+  weeks: number;
+  status: Workout['status'];
+  workouts: ProgramWorkout[];
+  /** Titles of workouts that must be approved before the program can be. */
+  waitingOn: string[];
+}
+
 export interface OwnerLocation {
   id: string;
   partnerName: string;
@@ -191,6 +219,10 @@ export interface AdminApi {
   addWorkout(workout: NewWorkout): Promise<void>;
   updateWorkout(workoutId: string, workout: NewWorkout): Promise<void>;
   setWorkoutStatus(workoutId: string, status: Workout['status']): Promise<void>;
+  listPrograms(): Promise<Program[]>;
+  addProgram(program: NewProgram): Promise<void>;
+  updateProgram(programId: string, program: NewProgram): Promise<void>;
+  setProgramStatus(programId: string, status: Program['status']): Promise<void>;
   isOwner(): Promise<boolean>;
   ownerLocations(): Promise<OwnerLocation[]>;
   visitCounts(from: string, to: string): Promise<VisitCount[]>;
@@ -228,6 +260,14 @@ const workoutArgs = (workout: NewWorkout) => ({
   p_category: workout.category,
   p_source: workout.source,
   p_exercises: workout.exercises,
+});
+
+// Adding and editing a program send the same values.
+const programArgs = (program: NewProgram) => ({
+  p_title: program.title,
+  p_level: program.level,
+  p_source: program.source,
+  p_weeks: program.weeks,
 });
 
 // The database checks admin rights on every call. The page is not trusted.
@@ -505,6 +545,28 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     async setWorkoutStatus(workoutId, status) {
       await call('admin_set_workout_status', { p_workout: workoutId, p_status: status });
+    },
+    async listPrograms() {
+      const rows = await call<
+        (Omit<Program, 'workouts' | 'waitingOn'> & {
+          workouts: { week: number; position: number; workout_id: string; title: string; status: Workout['status'] }[];
+          waiting_on: string[];
+        })[]
+      >('admin_list_programs');
+      return rows.map(({ workouts, waiting_on, ...row }) => ({
+        ...row,
+        workouts: workouts.map(({ workout_id, ...slot }) => ({ ...slot, workoutId: workout_id })),
+        waitingOn: waiting_on,
+      }));
+    },
+    async addProgram(program) {
+      await call('admin_add_program', programArgs(program));
+    },
+    async updateProgram(programId, program) {
+      await call('admin_update_program', { p_program: programId, ...programArgs(program) });
+    },
+    async setProgramStatus(programId, status) {
+      await call('admin_set_program_status', { p_program: programId, p_status: status });
     },
     gymShare: () => call<number | null>('admin_gym_share'),
     async setGymShare(percent) {

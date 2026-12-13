@@ -69,6 +69,64 @@ class Progress {
   final int totalVisits;
 }
 
+/// A multi-week plan made of workouts.
+class Program {
+  const Program({
+    required this.id,
+    required this.title,
+    required this.level,
+    required this.weeks,
+  });
+
+  final String id;
+  final String title;
+  final String level;
+  final int weeks;
+}
+
+/// One workout in a program: which week, and its place in that week.
+class ProgramSlot {
+  const ProgramSlot({required this.week, required this.position, required this.workout});
+
+  final int week;
+  final int position;
+  final Workout workout;
+}
+
+/// The program the person is following and how far they have got. Worked out
+/// by the server from their workout log.
+class MyProgram {
+  const MyProgram({
+    required this.programId,
+    required this.title,
+    required this.level,
+    required this.weeks,
+    required this.done,
+    required this.total,
+    this.nextWeek,
+    this.nextTitle,
+    required this.available,
+  });
+
+  final String programId;
+  final String title;
+  final String level;
+  final int weeks;
+  final int done;
+  final int total;
+
+  /// Null when every workout is done.
+  final int? nextWeek;
+  final String? nextTitle;
+
+  /// False while the program is not approved or waits on a workout.
+  final bool available;
+
+  bool get finished => nextWeek == null;
+
+  Program get program => Program(id: programId, title: title, level: level, weeks: weeks);
+}
+
 abstract class WorkoutService {
   Future<bool> isMember();
   Future<List<Workout>> loadWorkouts();
@@ -76,6 +134,11 @@ abstract class WorkoutService {
   Future<void> logWorkout(String workoutId);
   Future<List<WorkoutRecord>> loadHistory();
   Future<Progress> loadProgress();
+  Future<List<Program>> loadPrograms();
+  Future<List<ProgramSlot>> loadProgramWorkouts(String programId);
+  Future<MyProgram?> loadMyProgram();
+  Future<void> startProgram(String programId);
+  Future<void> stopProgram();
 }
 
 class SupabaseWorkoutService implements WorkoutService {
@@ -138,6 +201,75 @@ class SupabaseWorkoutService implements WorkoutService {
         ),
     ];
   }
+
+  @override
+  Future<List<Program>> loadPrograms() async {
+    // Row-level security returns approved, ready programs, and only to members.
+    final rows = await _client
+        .from('programs')
+        .select('id, title, level, weeks')
+        .order('title', ascending: true);
+    return [
+      for (final row in rows)
+        Program(
+          id: row['id'] as String,
+          title: row['title'] as String,
+          level: row['level'] as String,
+          weeks: row['weeks'] as int,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<ProgramSlot>> loadProgramWorkouts(String programId) async {
+    final rows = await _client
+        .from('program_workouts')
+        .select('week, position, workouts(id, title, level, duration_min, category)')
+        .eq('program_id', programId)
+        .order('week', ascending: true)
+        .order('position', ascending: true);
+    return [
+      for (final row in rows)
+        ProgramSlot(
+          week: row['week'] as int,
+          position: row['position'] as int,
+          workout: _workoutFrom(row['workouts'] as Map<String, dynamic>),
+        ),
+    ];
+  }
+
+  static Workout _workoutFrom(Map<String, dynamic> row) => Workout(
+        id: row['id'] as String,
+        title: row['title'] as String,
+        level: row['level'] as String,
+        durationMin: row['duration_min'] as int,
+        category: row['category'] as String,
+      );
+
+  @override
+  Future<MyProgram?> loadMyProgram() async {
+    final rows = await _client.rpc<List<dynamic>>('my_program');
+    if (rows.isEmpty) return null;
+    final row = rows.cast<Map<String, dynamic>>().single;
+    return MyProgram(
+      programId: row['program_id'] as String,
+      title: row['title'] as String,
+      level: row['level'] as String,
+      weeks: row['weeks'] as int,
+      done: row['done'] as int,
+      total: row['total'] as int,
+      nextWeek: row['next_week'] as int?,
+      nextTitle: row['next_title'] as String?,
+      available: row['available'] as bool,
+    );
+  }
+
+  @override
+  Future<void> startProgram(String programId) =>
+      _client.rpc<void>('start_program', params: {'p_program': programId});
+
+  @override
+  Future<void> stopProgram() => _client.rpc<void>('stop_program');
 
   @override
   Future<Progress> loadProgress() async {

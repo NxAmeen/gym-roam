@@ -12,6 +12,7 @@ import type {
 import { Field } from './Field';
 import { Flagged } from './Flagged';
 import { Owner } from './Owner';
+import { Programs } from './Programs';
 import { Settlements } from './Settlements';
 import { TwoStep } from './TwoStep';
 import { Workouts } from './Workouts';
@@ -88,6 +89,7 @@ export function App({ api }: { api: AdminApi }) {
           <>
             {section === 'Gyms' && <Gyms api={api} />}
             {section === 'Workouts' && <Workouts api={api} />}
+            {section === 'Programs' && <Programs api={api} />}
             {section === 'Flagged visits' && <Flagged api={api} />}
             {section === 'Settlements' && <Settlements api={api} />}
           </>
@@ -106,7 +108,7 @@ const roleNames: Record<Exclude<Access, 'loading' | 'signedOut'>, string> = {
   none: 'No access',
 };
 
-const sections = ['Gyms', 'Workouts', 'Flagged visits', 'Settlements'] as const;
+const sections = ['Gyms', 'Workouts', 'Programs', 'Flagged visits', 'Settlements'] as const;
 type Section = (typeof sections)[number];
 
 function AdminMenu({
