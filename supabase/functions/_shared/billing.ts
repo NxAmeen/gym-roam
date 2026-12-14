@@ -1,0 +1,264 @@
+// The billing rules behind the four Stripe Edge Functions (ADR-004), kept free
+// of network calls so they can be tested. Each function's index.ts plugs in
+// the real Stripe client and database (see ./live.ts).
+//
+// Field names follow Stripe API version 2026-11-18.endive (stripe 23.3.0):
+// an invoice's subscription is under parent.subscription_details, a line's
+// price under pricing.price_details, and a subscription's period end on its
+// items.
+import type Stripe from 'stripe';
+
+export type BillingStatus = 'incomplete' | 'active' | 'past_due' | 'canceled';
+
+export interface PaidPeriod {
+  customer: string;
+  subscription: string;
+  invoice: string;
+  price: string;
+  periodStart: Date;
+  periodEnd: Date;
+  amountAed: number;
+  taxAed: number;
+}
+
+export interface StatusUpdate {
+  customer: string;
+  subscription: string;
+  status: BillingStatus;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: Date | null;
+}
+
+export interface MemberState {
+  /** The member has asked to delete their account. */
+  closing: boolean;
+  billingStatus: BillingStatus | null;
+  subscriptionId: string | null;
+}
+
+/** The database side. Backed by the billing_* functions (service role only). */
+export interface BillingStore {
+  eventSeen(eventId: string): Promise<boolean>;
+  claimEvent(eventId: string, type: string): Promise<void>;
+  customerFor(member: string): Promise<string | null>;
+  link(member: string, customer: string, subscription: string | null): Promise<void>;
+  recordPaidPeriod(period: PaidPeriod): Promise<void>;
+  setStatus(update: StatusUpdate): Promise<void>;
+  /** The Stripe price of the plan on sale, or null when none is set. */
+  activePriceId(): Promise<string | null>;
+  memberState(member: string): Promise<MemberState>;
+}
+
+/** The few Stripe calls the functions make. */
+export interface StripeApi {
+  createCustomer(params: { metadata: Record<string, string> }): Promise<{ id: string }>;
+  createCheckoutSession(params: {
+    mode: 'subscription';
+    customer: string;
+    client_reference_id: string;
+    line_items: { price: string; quantity: number }[];
+    success_url: string;
+    cancel_url: string;
+  }): Promise<{ url: string | null }>;
+  createPortalSession(params: { customer: string; return_url: string }): Promise<{ url: string }>;
+  updateSubscription(id: string, params: { cancel_at_period_end: boolean }): Promise<void>;
+}
+
+/** Checks Stripe's signature and age, and returns the event. Throws if either fails. */
+export type Verifier = (body: string, signature: string) => Promise<Stripe.Event>;
+
+/** The signed-in member's id from the request, or null. */
+export type Auth = (request: Request) => Promise<string | null>;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+export function makeVerifier(
+  stripe: Stripe,
+  webhookSecret: string,
+  cryptoProvider: Stripe.CryptoProvider,
+): Verifier {
+  // Stripe's default tolerance: messages older than five minutes are refused.
+  return (body, signature) =>
+    stripe.webhooks.constructEventAsync(body, signature, webhookSecret, undefined, cryptoProvider);
+}
+
+/** Stripe has more statuses than we need. Unknown ones give no access. */
+export function mapStatus(status: string): BillingStatus {
+  switch (status) {
+    case 'active':
+    case 'trialing':
+      return 'active';
+    case 'past_due':
+    case 'unpaid':
+    case 'paused':
+      return 'past_due';
+    case 'canceled':
+    case 'incomplete_expired':
+      return 'canceled';
+    default:
+      return 'incomplete';
+  }
+}
+
+const idOf = (value: string | { id: string } | null | undefined) =>
+  value == null ? null : typeof value === 'string' ? value : value.id;
+
+// Fils to dirhams, avoiding floating-point leftovers.
+const toAed = (fils: number) => Math.round(fils) / 100;
+
+async function handleEvent(event: Stripe.Event, store: BillingStore) {
+  switch (event.type) {
+    case 'invoice.paid': {
+      const invoice = event.data.object;
+      const subscription = idOf(invoice.parent?.subscription_details?.subscription);
+      // Only membership invoices make periods.
+      if (!subscription) return;
+      if (invoice.currency !== 'aed') throw new Error('unexpected_currency');
+      const line = invoice.lines.data.find((item) => item.pricing?.price_details?.price);
+      const price = idOf(line?.pricing?.price_details?.price);
+      const customer = idOf(invoice.customer);
+      if (!line || !price || !customer || !invoice.id) throw new Error('incomplete_invoice');
+      const tax = (invoice.total_taxes ?? []).reduce((sum, item) => sum + item.amount, 0);
+      await store.recordPaidPeriod({
+        customer,
+        subscription,
+        invoice: invoice.id,
+        price,
+        periodStart: new Date(line.period.start * 1000),
+        periodEnd: new Date(line.period.end * 1000),
+        amountAed: toAed(invoice.amount_paid),
+        taxAed: toAed(tax),
+      });
+      return;
+    }
+    case 'checkout.session.completed': {
+      const session = event.data.object;
+      const customer = idOf(session.customer);
+      if (session.mode !== 'subscription' || !session.client_reference_id || !customer) return;
+      await store.link(session.client_reference_id, customer, idOf(session.subscription));
+      return;
+    }
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted': {
+      const subscription = event.data.object;
+      const periodEnd = subscription.items?.data?.[0]?.current_period_end;
+      await store.setStatus({
+        customer: idOf(subscription.customer)!,
+        subscription: subscription.id,
+        status: mapStatus(subscription.status),
+        cancelAtPeriodEnd: subscription.cancel_at_period_end,
+        currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : null,
+      });
+      return;
+    }
+    default:
+      // Other events are acknowledged and change nothing.
+      return;
+  }
+}
+
+export function makeWebhookHandler(deps: { verify: Verifier; store: BillingStore }) {
+  return async (request: Request): Promise<Response> => {
+    if (request.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+    const signature = request.headers.get('stripe-signature');
+    if (!signature) return json(400, { error: 'bad_signature' });
+
+    let event: Stripe.Event;
+    try {
+      event = await deps.verify(await request.text(), signature);
+    } catch {
+      return json(400, { error: 'bad_signature' });
+    }
+
+    if (await deps.store.eventSeen(event.id)) return json(200, { received: true });
+    try {
+      await handleEvent(event, deps.store);
+    } catch (error) {
+      // Not marked handled, so Stripe sends it again. Every step can safely
+      // run twice. The reason is logged, never returned.
+      console.error('stripe-webhook failed', event.type, event.id, (error as Error).message);
+      return json(500, { error: 'not_processed' });
+    }
+    await deps.store.claimEvent(event.id, event.type);
+    return json(200, { received: true });
+  };
+}
+
+// ----------------------------------------------------------- member requests
+
+export function makeCheckoutHandler(deps: {
+  auth: Auth;
+  store: BillingStore;
+  stripe: StripeApi;
+  returnUrl: string;
+}) {
+  return async (request: Request): Promise<Response> => {
+    const member = await deps.auth(request);
+    if (!member) return json(401, { error: 'not_signed_in' });
+
+    const state = await deps.store.memberState(member);
+    if (state.closing) return json(403, { error: 'account_closing' });
+    if (state.billingStatus === 'active' || state.billingStatus === 'past_due') {
+      return json(409, { error: 'already_paying' });
+    }
+    const price = await deps.store.activePriceId();
+    if (!price) return json(503, { error: 'not_on_sale' });
+
+    // The customer is linked before payment, so Stripe's payment message can
+    // never arrive for a customer we do not know.
+    let customer = await deps.store.customerFor(member);
+    if (!customer) {
+      customer = (await deps.stripe.createCustomer({ metadata: { member_id: member } })).id;
+      await deps.store.link(member, customer, null);
+    }
+
+    const session = await deps.stripe.createCheckoutSession({
+      mode: 'subscription',
+      customer,
+      client_reference_id: member,
+      line_items: [{ price, quantity: 1 }],
+      success_url: `${deps.returnUrl}?checkout=done`,
+      cancel_url: `${deps.returnUrl}?checkout=cancelled`,
+    });
+    if (!session.url) return json(502, { error: 'no_checkout_link' });
+    return json(200, { url: session.url });
+  };
+}
+
+export function makePortalHandler(deps: {
+  auth: Auth;
+  store: BillingStore;
+  stripe: StripeApi;
+  returnUrl: string;
+}) {
+  return async (request: Request): Promise<Response> => {
+    const member = await deps.auth(request);
+    if (!member) return json(401, { error: 'not_signed_in' });
+    const customer = await deps.store.customerFor(member);
+    if (!customer) return json(404, { error: 'no_billing' });
+    const session = await deps.stripe.createPortalSession({ customer, return_url: deps.returnUrl });
+    return json(200, { url: session.url });
+  };
+}
+
+/**
+ * For account deletion: no further charges. Access runs to the end of the
+ * period already paid. Stripe then reports the change to the webhook.
+ */
+export function makeCancelHandler(deps: { auth: Auth; store: BillingStore; stripe: StripeApi }) {
+  return async (request: Request): Promise<Response> => {
+    const member = await deps.auth(request);
+    if (!member) return json(401, { error: 'not_signed_in' });
+    const state = await deps.store.memberState(member);
+    if (!state.subscriptionId || state.billingStatus === 'canceled') {
+      return json(200, { cancelled: false });
+    }
+    await deps.stripe.updateSubscription(state.subscriptionId, { cancel_at_period_end: true });
+    return json(200, { cancelled: true });
+  };
+}
