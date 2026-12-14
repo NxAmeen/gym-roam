@@ -1,0 +1,10 @@
+{
+  "nodeModulesDir": "none",
+  "imports": {
+    "stripe": "npm:stripe@23.3.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0"
+  },
+  "tasks": {
+    "test": "deno test --allow-env"
+  }
+}
