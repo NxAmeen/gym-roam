@@ -59,6 +59,15 @@ No. 45 of 2021). We have not confirmed which of its rules bind us.
   administrators can read them.
 - *Answer changes:* how we must protect and retain them.
 
+**1.6 Stripe keeps an erased person's name and email.**
+- *Now:* when an account is erased we cancel its renewal at Stripe and delete
+  our copy of the Stripe ids. We do not delete the person's record at Stripe,
+  because its invoices are payment and tax records. Stripe still holds the name
+  and email used to pay.
+  ([ADR-010](adr/010-account-deletion.md), [payouts runbook](runbooks/payouts.md))
+- *Answer changes:* whether we must also ask Stripe to delete the customer, and
+  what Stripe may keep.
+
 ## 2. Health data
 
 **2.1 How must workout history be handled, and what consent does it need?**

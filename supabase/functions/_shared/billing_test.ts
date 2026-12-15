@@ -9,10 +9,14 @@ import {
   type MemberState,
   type PaidPeriod,
   type StatusUpdate,
+  type StopStore,
+  type StopStripe,
   type StripeApi,
+  isAlreadyGone,
   makeCancelHandler,
   makeCheckoutHandler,
   makePortalHandler,
+  makeStopHandler,
   makeVerifier,
   makeWebhookHandler,
   mapStatus,
@@ -421,4 +425,157 @@ Deno.test('cancel: the subscription stops at the end of the paid period', async 
   const response = await handle(post('cancel-billing'));
   assert.deepEqual(await response.json(), { cancelled: true });
   assert.deepEqual(stripe.updates, [['sub_1', { cancel_at_period_end: true }]]);
+});
+
+// -------------------------------------------------------------------- stop
+// An erased member's renewal is cancelled by the server, not the app.
+
+const stopSecret = 'stop_test_made_up_secret';
+
+class FakeStopStore implements StopStore {
+  waiting: { id: string; subscriptionId: string }[] = [];
+  marks: [string, string | null][] = [];
+  failRead = false;
+  failMarkFor: string | null = null;
+  asked: number[] = [];
+
+  nextStops(limit: number) {
+    this.asked.push(limit);
+    if (this.failRead) return Promise.reject(new Error('database unavailable'));
+    return Promise.resolve(this.waiting);
+  }
+  markStop(id: string, error: string | null) {
+    if (id === this.failMarkFor) return Promise.reject(new Error('database unavailable'));
+    this.marks.push([id, error]);
+    return Promise.resolve();
+  }
+}
+
+class FakeStopStripe implements StopStripe {
+  cancelled: string[] = [];
+  failFor = new Map<string, unknown>();
+
+  cancelSubscription(id: string) {
+    this.cancelled.push(id);
+    const failure = this.failFor.get(id);
+    return failure ? Promise.reject(failure) : Promise.resolve();
+  }
+}
+
+const stopRequest = (headers: Record<string, string> = { 'x-billing-stop-secret': stopSecret }, method = 'POST') =>
+  new Request('http://localhost/stop-erased-billing', { method, headers });
+
+const stopHandler = (store: StopStore, stripe: StopStripe, secret = stopSecret) =>
+  makeStopHandler({ secret, store, stripe });
+
+Deno.test('stop: a request without the secret is refused and touches nothing', async () => {
+  const store = new FakeStopStore();
+  store.waiting = [{ id: 's1', subscriptionId: 'sub_1' }];
+  const stripe = new FakeStopStripe();
+  const response = await stopHandler(store, stripe)(stopRequest({}));
+  assert.equal(response.status, 401);
+  assert.deepEqual(store.asked, []);
+  assert.deepEqual(stripe.cancelled, []);
+});
+
+Deno.test('stop: a wrong secret is refused and touches nothing', async () => {
+  const store = new FakeStopStore();
+  const stripe = new FakeStopStripe();
+  const response = await stopHandler(store, stripe)(stopRequest({ 'x-billing-stop-secret': 'not-it' }));
+  assert.equal(response.status, 401);
+  assert.deepEqual(store.asked, []);
+  assert.deepEqual(stripe.cancelled, []);
+});
+
+Deno.test('stop: with no secret configured, every request is refused', async () => {
+  const response = await stopHandler(new FakeStopStore(), new FakeStopStripe(), '')(
+    stopRequest({ 'x-billing-stop-secret': '' }),
+  );
+  assert.equal(response.status, 401);
+});
+
+Deno.test('stop: only POST is accepted', async () => {
+  const response = await stopHandler(new FakeStopStore(), new FakeStopStripe())(stopRequest(undefined, 'GET'));
+  assert.equal(response.status, 405);
+});
+
+Deno.test('stop: nothing waiting means nothing to do', async () => {
+  const stripe = new FakeStopStripe();
+  const response = await stopHandler(new FakeStopStore(), stripe)(stopRequest());
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { stopped: 0, failed: 0 });
+  assert.deepEqual(stripe.cancelled, []);
+});
+
+Deno.test('stop: each waiting subscription is cancelled and marked done', async () => {
+  const store = new FakeStopStore();
+  store.waiting = [{ id: 's1', subscriptionId: 'sub_1' }, { id: 's2', subscriptionId: 'sub_2' }];
+  const stripe = new FakeStopStripe();
+  const response = await stopHandler(store, stripe)(stopRequest());
+  assert.equal(response.status, 200);
+  assert.deepEqual(stripe.cancelled, ['sub_1', 'sub_2']);
+  assert.deepEqual(store.marks, [['s1', null], ['s2', null]]);
+  const body = await response.json();
+  assert.deepEqual(body, { stopped: 2, failed: 0 });
+});
+
+Deno.test('stop: a Stripe failure is recorded with its code, and the rest still run', async () => {
+  const store = new FakeStopStore();
+  store.waiting = [{ id: 's1', subscriptionId: 'sub_1' }, { id: 's2', subscriptionId: 'sub_2' }];
+  const stripe = new FakeStopStripe();
+  stripe.failFor.set('sub_1', Object.assign(new Error('Customer jane@example.test is rate limited'), { code: 'rate_limit' }));
+  const response = await stopHandler(store, stripe)(stopRequest());
+  assert.deepEqual(await response.json(), { stopped: 1, failed: 1 });
+  assert.deepEqual(store.marks, [['s1', 'rate_limit'], ['s2', null]]);
+});
+
+Deno.test('stop: a failure without a code is recorded as a general Stripe error, never its text', async () => {
+  const store = new FakeStopStore();
+  store.waiting = [{ id: 's1', subscriptionId: 'sub_1' }];
+  const stripe = new FakeStopStripe();
+  stripe.failFor.set('sub_1', new Error('network down for jane@example.test'));
+  await stopHandler(store, stripe)(stopRequest());
+  assert.deepEqual(store.marks, [['s1', 'stripe_error']]);
+});
+
+Deno.test('stop: if recording one result fails, the others are still cancelled and it is counted', async () => {
+  const store = new FakeStopStore();
+  store.waiting = [{ id: 's1', subscriptionId: 'sub_1' }, { id: 's2', subscriptionId: 'sub_2' }];
+  store.failMarkFor = 's1';
+  const stripe = new FakeStopStripe();
+  const response = await stopHandler(store, stripe)(stopRequest());
+  assert.deepEqual(stripe.cancelled, ['sub_1', 'sub_2']);
+  assert.deepEqual(await response.json(), { stopped: 1, failed: 1 });
+});
+
+Deno.test('stop: the list unavailable gives a general error and cancels nothing', async () => {
+  const store = new FakeStopStore();
+  store.failRead = true;
+  const stripe = new FakeStopStripe();
+  const response = await stopHandler(store, stripe)(stopRequest());
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'unavailable' });
+  assert.deepEqual(stripe.cancelled, []);
+});
+
+Deno.test('stop: the answer never contains a Stripe id', async () => {
+  const store = new FakeStopStore();
+  store.waiting = [{ id: 's1', subscriptionId: 'sub_secret_1' }];
+  const response = await stopHandler(store, new FakeStopStripe())(stopRequest());
+  assert.ok(!(await response.text()).includes('sub_'));
+});
+
+Deno.test('stop: asks for a bounded batch', async () => {
+  const store = new FakeStopStore();
+  await stopHandler(store, new FakeStopStripe())(stopRequest());
+  assert.deepEqual(store.asked, [20]);
+});
+
+Deno.test('stop: a subscription Stripe no longer has counts as already stopped', () => {
+  assert.equal(isAlreadyGone({ code: 'resource_missing' }), true);
+  assert.equal(isAlreadyGone(Object.assign(new Error('No such subscription'), { code: 'resource_missing' })), true);
+  assert.equal(isAlreadyGone({ code: 'rate_limit' }), false);
+  assert.equal(isAlreadyGone(new Error('boom')), false);
+  assert.equal(isAlreadyGone(null), false);
+  assert.equal(isAlreadyGone('resource_missing'), false);
 });

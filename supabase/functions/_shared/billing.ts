@@ -262,3 +262,75 @@ export function makeCancelHandler(deps: { auth: Auth; store: BillingStore; strip
     return json(200, { cancelled: true });
   };
 }
+
+/** The stop list (database side). Backed by billing_next_stops and billing_mark_stop. */
+export interface StopStore {
+  nextStops(limit: number): Promise<{ id: string; subscriptionId: string }[]>;
+  /** No error means Stripe has stopped it. Otherwise a short reason code. */
+  markStop(id: string, error: string | null): Promise<void>;
+}
+
+/** Cancels a subscription at once. A subscription Stripe no longer has counts as done. */
+export interface StopStripe {
+  cancelSubscription(id: string): Promise<void>;
+}
+
+/** True when Stripe says the thing is already gone, so there is nothing left to cancel. */
+export function isAlreadyGone(error: unknown): boolean {
+  return typeof error === 'object' && error !== null &&
+    (error as { code?: unknown }).code === 'resource_missing';
+}
+
+/** Compares two secrets without stopping at the first different character. */
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  const digest = async (text: string) =>
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
+const STOP_BATCH = 20;
+
+/**
+ * For an erased member: cancels renewal at Stripe. Called every hour by the
+ * database, with a shared secret. It answers with counts only, never Stripe
+ * ids, and records only a short reason code when a try fails.
+ */
+export function makeStopHandler(deps: { secret: string; store: StopStore; stripe: StopStripe }) {
+  return async (request: Request): Promise<Response> => {
+    if (request.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+    const given = request.headers.get('x-billing-stop-secret') ?? '';
+    if (!deps.secret || !(await sameSecret(given, deps.secret))) {
+      return json(401, { error: 'not_allowed' });
+    }
+
+    let waiting: { id: string; subscriptionId: string }[];
+    try {
+      waiting = await deps.store.nextStops(STOP_BATCH);
+    } catch {
+      return json(500, { error: 'unavailable' });
+    }
+
+    let stopped = 0;
+    let failed = 0;
+    for (const entry of waiting) {
+      try {
+        let reason: string | null = null;
+        try {
+          await deps.stripe.cancelSubscription(entry.subscriptionId);
+        } catch (error) {
+          const code = (error as { code?: unknown } | null)?.code;
+          reason = typeof code === 'string' && /^[a-z_]{1,60}$/.test(code) ? code : 'stripe_error';
+        }
+        await deps.store.markStop(entry.id, reason);
+        if (reason === null) stopped++;
+        else failed++;
+      } catch {
+        failed++;
+      }
+    }
+    return json(200, { stopped, failed });
+  };
+}

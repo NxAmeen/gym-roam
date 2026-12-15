@@ -206,6 +206,37 @@ answers in Stripe, before the deadline Stripe shows on the dispute.
 
 Never send Stripe, or anyone, details of another member or another gym.
 
+## 7. Members who deleted their account
+
+Erasing an account removes our copy of the member's Stripe ids. If renewal was
+still on, Stripe would keep charging. So the erase job first saves the Stripe
+subscription id on a private list (`billing_stops`, no member id). Every hour,
+when something is waiting, the database calls the `stop-erased-billing`
+function. It cancels each subscription at Stripe at once, with no refund, and
+marks it done. A failed try stays on the list and is tried again an hour later.
+
+Nothing is needed day to day. Check it:
+
+```sql
+select count(*) filter (where stopped_at is null) as waiting,
+       max(attempts) filter (where stopped_at is null) as most_tries,
+       min(queued_at) filter (where stopped_at is null) as oldest
+from public.billing_stops;
+```
+
+- **Waiting for more than two hours** means the hourly call is not working or
+  Stripe is failing. Read `last_error` on the waiting rows: it is a short code,
+  never personal data. Fix the cause. Do not edit or delete rows.
+- **Setup, once per environment (owner only).** Deploy the function with
+  `--no-verify-jwt`, because the caller is the database. Set the secret
+  `BILLING_STOP_SECRET` for functions. In the database vault, store the
+  function's address as `billing_stop_url` and the same secret value as
+  `billing_stop_secret`. Until both exist, the hourly call does nothing and
+  entries only wait. Never put the values in the repository or in chat.
+- If someone cancelled a subscription by hand in Stripe, the next run should
+  find it already gone and mark it done. **Unconfirmed:** check this in
+  Stripe's test mode.
+
 ## Never
 
 - Pay a month before it is approved.
@@ -214,6 +245,7 @@ Never send Stripe, or anyone, details of another member or another gym.
 - Tell a gym who a member is, what another gym earned, or that a member was refunded.
 - Refund, or answer a dispute, without the platform owner's yes.
 - Add a correction for a refund or a lost dispute.
+- Edit or delete rows on the stop list by hand.
 
 ## Not settled yet
 
@@ -223,6 +255,8 @@ Never send Stripe, or anyone, details of another member or another gym.
 - Whether the platform bearing every refund is acceptable to gyms and fits the
   contracts, and what refund, cancellation and auto-renewal terms the law
   requires. **Unconfirmed: needs counsel.**
+- Whether Stripe may keep an erased person's name and email. **Unconfirmed:
+  needs counsel** (counsel list, question 1.6).
 - Stripe's dispute fee and answer deadline. **Unconfirmed:** check them when
   the Stripe account is opened.
 - Periods that end early, and cancelling a recorded period by mistake. Both
