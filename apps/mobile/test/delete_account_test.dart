@@ -1,15 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_mobile/home/home_screen.dart';
+import 'package:gym_mobile/membership/membership_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_checkin.dart';
 import 'fakes.dart';
 
-Future<void> pumpHome(WidgetTester tester, FakeAuthService service) async {
+Future<void> pumpHome(
+  WidgetTester tester,
+  FakeAuthService service, [
+  FakeMembershipService? membershipService,
+]) async {
   await tester.pumpWidget(MaterialApp(
     home: HomeScreen(
       authService: service,
-      gymService: FakeGymService(), membershipService: FakeMembershipService(), workoutService: FakeWorkoutService(),
+      gymService: FakeGymService(),
+      membershipService: membershipService ?? FakeMembershipService(),
+      workoutService: FakeWorkoutService(),
       checkInService: FakeCheckInService(),
     ),
   ));
@@ -108,6 +115,87 @@ void main() {
 
     expect(find.text('Could not request deletion. Try again.'), findsOneWidget);
     expect(find.textContaining('boom'), findsNothing);
+  });
+
+  group('renewal', () {
+    const renewalStillOn =
+        'Your account will be deleted, but renewal is still on. Turn it off in Manage or cancel.';
+    const renewalStillOff = 'Renewal is still off. Turn it back on in Manage or cancel.';
+
+    testWidgets('confirming deletion also turns off renewal', (tester) async {
+      final membership = FakeMembershipService();
+      await pumpHome(tester, FakeAuthService(profile: {'full_name': 'Member A'}), membership);
+
+      await openConfirmation(tester);
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Delete my account'));
+
+      expect(membership.stopRenewalCalls, 1);
+      expect(find.text(renewalStillOn), findsNothing);
+      expect(find.text(notice), findsOneWidget);
+    });
+
+    testWidgets('a failed deletion request leaves renewal alone', (tester) async {
+      final membership = FakeMembershipService();
+      await pumpHome(
+        tester,
+        FakeAuthService(profile: {'full_name': 'Member A'}, deletionError: Exception('boom')),
+        membership,
+      );
+
+      await openConfirmation(tester);
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Delete my account'));
+
+      expect(membership.stopRenewalCalls, 0);
+    });
+
+    testWidgets('if renewal cannot be turned off, deletion stands and the member is told',
+        (tester) async {
+      final service = FakeAuthService(profile: {'full_name': 'Member A'});
+      final membership = FakeMembershipService(stopRenewalError: Exception('boom'));
+      await pumpHome(tester, service, membership);
+
+      await openConfirmation(tester);
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Delete my account'));
+
+      expect(service.deletionRequests, 1);
+      expect(find.text(renewalStillOn), findsOneWidget);
+      expect(find.textContaining('boom'), findsNothing);
+
+      await tapVisible(tester, find.widgetWithText(TextButton, 'OK'));
+      expect(find.text(notice), findsOneWidget);
+    });
+
+    testWidgets('keeping the account says renewal is still off', (tester) async {
+      final membership = FakeMembershipService(
+        membership: const Membership(
+          isMember: true,
+          billing: Billing(status: BillingStatus.active, cancelAtPeriodEnd: true),
+        ),
+      );
+      await pumpHome(
+        tester,
+        FakeAuthService(
+            profile: {'full_name': 'Member A', 'deletion_requested_at': requestedAt}),
+        membership,
+      );
+
+      await tapVisible(tester, find.text('Keep my account'));
+
+      expect(find.text(renewalStillOff), findsOneWidget);
+    });
+
+    testWidgets('keeping the account without billing says nothing about renewal',
+        (tester) async {
+      await pumpHome(
+        tester,
+        FakeAuthService(
+            profile: {'full_name': 'Member A', 'deletion_requested_at': requestedAt}),
+      );
+
+      await tapVisible(tester, find.text('Keep my account'));
+
+      expect(find.text(renewalStillOff), findsNothing);
+    });
   });
 
   testWidgets('a failed cancel keeps the notice and says so', (tester) async {

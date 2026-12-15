@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  Stripe sends members here after its payment or billing page (PAYMENT_RETURN_URL).
+  The same page serves paid, cancelled and billing changes: the app reloads the
+  membership when the member goes back to it, so nothing is decided here.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Gym Roam</title>
+    <style>
+      @font-face {
+        font-family: 'Barlow';
+        src: url('/fonts/barlow-regular.ttf') format('truetype');
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: 'Barlow Condensed';
+        src: url('/fonts/barlowcondensed-bold.ttf') format('truetype');
+        font-weight: 700;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #1f2fe0;
+        color: #fff;
+        font-family: 'Barlow', system-ui, sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 32rem;
+        padding: 2rem;
+      }
+      h1 {
+        font-family: 'Barlow Condensed', 'Barlow', sans-serif;
+        font-weight: 700;
+        font-size: 2.5rem;
+        line-height: 1.05;
+        margin: 0 0 1rem;
+      }
+      p {
+        font-size: 1.125rem;
+        line-height: 1.5;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Go back to the Gym Roam app</h1>
+      <p>You can close this page. Your membership updates in the app.</p>
+    </main>
+  </body>
+</html>

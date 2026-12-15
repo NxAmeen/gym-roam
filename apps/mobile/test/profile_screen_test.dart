@@ -7,7 +7,10 @@ import 'fake_checkin.dart';
 import 'fakes.dart';
 
 Future<void> pumpProfile(WidgetTester tester, FakeAuthService service) async {
-  await tester.pumpWidget(MaterialApp(home: ProfileScreen(authService: service)));
+  await tester.pumpWidget(MaterialApp(home: ProfileScreen(
+    authService: service,
+    membershipService: FakeMembershipService(),
+  )));
   await tester.pumpAndSettle();
 }
 
