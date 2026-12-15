@@ -43,6 +43,8 @@ visits up to 24 hours late, and a visit that arrives after approval is never pai
 - [ ] No warning about periods with no price. Those pay gyms nothing. The
       dashboard cannot fix this: ask an engineer, and do not approve until it is fixed.
 - [ ] **Collected** matches the subscription income for periods that ended in the month.
+      It will be above the cash Stripe actually kept by any refunds (section 6),
+      because a refunded period is not edited.
 - [ ] **To gyms** and **Kept by the platform** add up to **Collected**.
 - [ ] **Flagged visits** has been looked through. Flagged visits are not paid.
       Many from one gym may mean a desk problem.
@@ -155,16 +157,73 @@ Each row's amount is `gym_share × visits_at_this_branch ÷ visits_at_all_gyms`,
 rounded down to the fils. Leftover fils go to the branch with the most visits.
 The rows add up to the branch's amount on the statement.
 
+## 6. Refunds and card disputes
+
+Members pay Stripe, not a gym, so these are handled in Stripe's dashboard
+([ADR-004](../adr/004-payment-gateway.md)).
+
+**The platform does not hear about them.** The webhook ignores refunds and
+disputes, and there is no tool to cancel a membership period. A refunded
+period stays in the records and is still counted in settlements at its full
+price. Do not try to change it.
+
+### The rule
+
+**The platform bears a refund.** The refund comes out of the platform's share.
+Gyms keep what they were paid, so a gym is never out of pocket because of a
+member's refund. Do not add a correction for a refund.
+
+### Refund
+
+An administrator never refunds alone. The platform owner decides each one.
+No refund window is written here, because the consumer rules are not yet
+reviewed (see below).
+
+1. **Log the case** in the private log outside this repository: the date, the
+   member's account id (no name or email), the period, the amount and why.
+2. **Ask the platform owner.** Wait for a written yes.
+3. **Refund in Stripe's dashboard**, only the amount the owner approved.
+4. **Leaving?** If the member is leaving, make sure renewal is off, or they
+   will be charged again next month. The member can do this under
+   **Manage or cancel** in the app. Otherwise cancel the subscription in Stripe.
+5. **Close the case** in the log.
+
+A refund does not end the member's access by itself. Access follows the period
+already recorded. Whether it should end early is the owner's decision, and
+today it needs an engineer.
+
+### Card dispute (chargeback)
+
+Stripe takes the money back at once and may charge a fee. The platform owner
+answers in Stripe, before the deadline Stripe shows on the dispute.
+
+1. **Log the case** as for a refund.
+2. **Collect the evidence** for that member only: the dates of their paid
+   visits, from the trace query above, and the plan they paid for.
+3. **The owner submits it** in Stripe.
+4. **Close the case** with the result. A lost dispute is handled like a refund:
+   the platform bears it, and no correction is added.
+
+Never send Stripe, or anyone, details of another member or another gym.
+
 ## Never
 
 - Pay a month before it is approved.
 - Try to change an approved month or a recorded payout in the database.
 - Enter an account number anywhere in the platform.
-- Tell a gym who a member is, or what another gym earned.
+- Tell a gym who a member is, what another gym earned, or that a member was refunded.
+- Refund, or answer a dispute, without the platform owner's yes.
+- Add a correction for a refund or a lost dispute.
 
 ## Not settled yet
 
 - The gyms' share itself.
 - Whether the 30 days, the 10th and the reply time match the gym contracts, and
   how tax such as VAT applies. **Unconfirmed: needs counsel.**
-- Refunds, and periods that end early.
+- Whether the platform bearing every refund is acceptable to gyms and fits the
+  contracts, and what refund, cancellation and auto-renewal terms the law
+  requires. **Unconfirmed: needs counsel.**
+- Stripe's dispute fee and answer deadline. **Unconfirmed:** check them when
+  the Stripe account is opened.
+- Periods that end early, and cancelling a recorded period by mistake. Both
+  need an engineer today.
