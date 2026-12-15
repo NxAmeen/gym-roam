@@ -100,10 +100,28 @@ Known limits:
 - If one member had two overlapping periods, a visit would count in both.
   Periods are not expected to overlap.
 
+## Refunds and card disputes
+
+**Set by the owner's instruction, 2026-12-15. Needs counsel.**
+
+- The platform bears them. Gyms keep what they were paid, and no correction is
+  added.
+- The owner decides each refund. An administrator never refunds alone.
+- A refunded period stays in the records and is still counted, so settlements
+  stay reproducible.
+- A member whose account is erased has their renewal cancelled at Stripe at
+  once, with no refund. Their paid period still counts for payouts
+  ([ADR-010](010-account-deletion.md)).
+- The steps are in [the payouts runbook](../runbooks/payouts.md), sections 6
+  and 7. The webhook ignores refund and dispute events, and no tool cancels a
+  period.
+
 ## Not decided
 
 - The gyms' share, and whether it differs by plan or Emirate.
-- Refunds and part periods (for example a period ended early by deletion).
+- Part periods, for example a period ended early. Needs an engineer today.
+- Whether the platform bearing every refund fits the gym contracts and the
+  law's refund and cancellation rules (counsel list, section 3).
 - Visit limits on plans.
 - Payout transfer method and gateway (ADR-004).
 - Legal and tax review (for example VAT on payouts).
