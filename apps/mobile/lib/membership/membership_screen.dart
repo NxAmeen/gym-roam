@@ -1,21 +1,97 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../format.dart';
+import '../link_opener.dart';
 import '../theme.dart';
 import 'membership_service.dart';
 
-/// Shows whether the person is a member now, and the plan.
+/// Shows whether the person is a member now, the plan, and their billing.
 class MembershipScreen extends StatefulWidget {
-  const MembershipScreen({super.key, required this.membershipService});
+  const MembershipScreen({
+    super.key,
+    required this.membershipService,
+    this.linkOpener = const BrowserLinkOpener(),
+  });
 
   final MembershipService membershipService;
+  final LinkOpener linkOpener;
 
   @override
   State<MembershipScreen> createState() => _MembershipScreenState();
 }
 
-class _MembershipScreenState extends State<MembershipScreen> {
-  late final Future<Membership> _membership = widget.membershipService.load();
+class _MembershipScreenState extends State<MembershipScreen> with WidgetsBindingObserver {
+  late Future<Membership> _membership = widget.membershipService.load();
+
+  /// True while a Stripe page is being prepared.
+  bool _busy = false;
+
+  /// Why the last Join or Manage tap did not open a page.
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Payment happens in the browser, so reload when the member comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    setState(() {
+      _message = null;
+      _membership = widget.membershipService.load();
+    });
+  }
+
+  Future<void> _openPage(
+    Future<Uri> Function() link, {
+    required String failed,
+    required String noBrowser,
+    Map<String, String> refusals = const {},
+  }) async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    String? message;
+    try {
+      if (!await widget.linkOpener.open(await link())) message = noBrowser;
+    } on BillingException catch (e) {
+      message = refusals[e.code] ?? failed;
+    } catch (_) {
+      message = failed;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _message = message;
+    });
+  }
+
+  void _startJoin() => _openPage(
+        widget.membershipService.startCheckout,
+        failed: 'Could not start payment. Try again.',
+        noBrowser: 'Could not open the payment page.',
+        refusals: const {
+          'already_paying': 'You already have a membership.',
+          'account_closing': 'Your account is being deleted. Keep your account to join.',
+          'not_on_sale': 'Membership is not on sale yet.',
+        },
+      );
+
+  void _manage() => _openPage(
+        widget.membershipService.billingPage,
+        failed: 'Could not open the billing page. Try again.',
+        noBrowser: 'Could not open the billing page. Try again.',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +117,8 @@ class _MembershipScreenState extends State<MembershipScreen> {
     if (!membership.isMember) return _join(context, membership);
     final validUntil = membership.validUntil;
     final price = membership.price;
+    final billing = membership.billing;
+    final billingLine = billing == null ? null : _billingLine(billing);
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
@@ -51,19 +129,49 @@ class _MembershipScreenState extends State<MembershipScreen> {
         const SizedBox(height: 16),
         if (membership.planName != null) Text(membership.planName!),
         if (price != null) Text(_priceText(membership.currency, price)),
-        const SizedBox(height: 24),
-        const Text('Payments are not open yet.'),
+        if (billingLine != null) ...[const SizedBox(height: 16), billingLine],
+        if (billing != null) ...[const SizedBox(height: 24), _manageButton()],
+        ?_messageText(),
       ],
     );
   }
 
-  /// The plan on offer, with Join switched off until payments open.
+  /// Renewal date, end date, or a failed payment. Null if there is nothing to say.
+  Widget? _billingLine(Billing billing) {
+    if (billing.status == BillingStatus.pastDue) return const _PaymentFailed();
+    final periodEnd = billing.periodEnd;
+    if (periodEnd == null) return null;
+    if (billing.renewalOff) return Text('Ends on ${formatDate(periodEnd)}');
+    if (billing.status == BillingStatus.active) {
+      return Text('Renews on ${formatDate(periodEnd)}');
+    }
+    return null;
+  }
+
+  Widget _manageButton() => OutlinedButton(
+        onPressed: _busy ? null : _manage,
+        child: const Text('Manage or cancel'),
+      );
+
+  Widget? _messageText() {
+    final message = _message;
+    if (message == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(message, textAlign: TextAlign.center),
+    );
+  }
+
+  /// The plan on offer and the Join button.
   Widget _join(BuildContext context, Membership membership) {
     final price = membership.price;
+    // A failed renewal must be fixed on Stripe's page, not paid for twice.
+    final paymentFailed = membership.billing?.status == BillingStatus.pastDue;
     const onHero = Colors.white;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (paymentFailed) ...[const _PaymentFailed(), const SizedBox(height: 16)],
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
@@ -116,13 +224,35 @@ class _MembershipScreenState extends State<MembershipScreen> {
             ),
           ),
         const SizedBox(height: 8),
-        const FilledButton(onPressed: null, child: Text('Join')),
-        const SizedBox(height: 12),
-        const Text(
-          'Payments are not open yet.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted),
-        ),
+        if (paymentFailed)
+          _manageButton()
+        else ...[
+          FilledButton(onPressed: _busy ? null : _startJoin, child: const Text('Join')),
+          const SizedBox(height: 12),
+          const Text(
+            'You pay on Stripe\'s page. It renews every month until you cancel.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted),
+          ),
+        ],
+        ?_messageText(),
+      ],
+    );
+  }
+}
+
+/// Orange marks what needs attention. The text stays dark so it is easy to read.
+class _PaymentFailed extends StatelessWidget {
+  const _PaymentFailed();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.warning_amber_rounded, color: AppColors.tangerine),
+        SizedBox(width: 12),
+        Expanded(child: Text('Payment failed. Update your card in Manage or cancel.')),
       ],
     );
   }

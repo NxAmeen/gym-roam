@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:gym_mobile/auth/auth_service.dart';
 import 'package:gym_mobile/gyms/gym_service.dart';
 import 'package:gym_mobile/membership/membership_service.dart';
@@ -5,15 +7,61 @@ import 'package:gym_mobile/workouts/workout_service.dart';
 
 /// A fake membership for widget tests.
 class FakeMembershipService implements MembershipService {
-  FakeMembershipService({this.membership = const Membership(isMember: false), this.error});
+  FakeMembershipService({
+    this.membership = const Membership(isMember: false),
+    this.error,
+    this.checkoutLink,
+    this.checkoutError,
+    this.holdCheckout = false,
+    this.billingLink,
+    this.billingError,
+    this.stopRenewalError,
+  });
 
-  final Membership membership;
+  Membership membership;
   final Object? error;
+  int loads = 0;
+
+  final Uri? checkoutLink;
+  final Object? checkoutError;
+  final bool holdCheckout;
+  final _checkoutHeld = Completer<void>();
+  int checkoutCalls = 0;
+
+  final Uri? billingLink;
+  final Object? billingError;
+
+  final Object? stopRenewalError;
+  int stopRenewalCalls = 0;
 
   @override
   Future<Membership> load() async {
+    loads++;
     if (error != null) throw error!;
     return membership;
+  }
+
+  /// Lets a held checkout finish.
+  void releaseCheckout() => _checkoutHeld.complete();
+
+  @override
+  Future<Uri> startCheckout() async {
+    checkoutCalls++;
+    if (holdCheckout) await _checkoutHeld.future;
+    if (checkoutError != null) throw checkoutError!;
+    return checkoutLink ?? Uri.parse('https://checkout.example.test/');
+  }
+
+  @override
+  Future<Uri> billingPage() async {
+    if (billingError != null) throw billingError!;
+    return billingLink ?? Uri.parse('https://billing.example.test/');
+  }
+
+  @override
+  Future<void> stopRenewal() async {
+    stopRenewalCalls++;
+    if (stopRenewalError != null) throw stopRenewalError!;
   }
 }
 

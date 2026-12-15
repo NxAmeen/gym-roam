@@ -23,7 +23,10 @@ class ProfileTab extends StatelessWidget {
   Future<void> _editProfile(BuildContext context) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => ProfileScreen(authService: authService),
+        builder: (_) => ProfileScreen(
+          authService: authService,
+          membershipService: membershipService,
+        ),
       ),
     );
     if (saved == true && context.mounted) onProfileChanged();

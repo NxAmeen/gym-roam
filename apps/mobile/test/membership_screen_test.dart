@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Active until 9 January 2027'), findsOneWidget);
     expect(find.text('Monthly, unlimited (sample price)'), findsOneWidget);
     expect(find.text('AED 299 per month'), findsOneWidget);
-    expect(find.text('Payments are not open yet.'), findsOneWidget);
+    expect(find.text('Payments are not open yet.'), findsNothing);
   });
 
   testWidgets('someone without a membership sees the plan on offer', (tester) async {
@@ -112,13 +112,13 @@ void main() {
       expect(find.text('Workouts, history and weekly streaks'), findsOneWidget);
     });
 
-    testWidgets('the Join button is switched off until payments open', (tester) async {
+    testWidgets('the Join button is switched on', (tester) async {
       await openMembership(tester, FakeMembershipService(membership: offer));
 
       final join = find.widgetWithText(FilledButton, 'Join');
       await tester.ensureVisible(join);
-      expect(tester.widget<FilledButton>(join).onPressed, isNull);
-      expect(find.text('Payments are not open yet.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(join).onPressed, isNotNull);
+      expect(find.text('Payments are not open yet.'), findsNothing);
     });
 
     testWidgets('a member sees no Join button', (tester) async {

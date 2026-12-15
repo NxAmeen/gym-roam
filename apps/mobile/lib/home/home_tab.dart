@@ -153,7 +153,17 @@ class _HomeTabState extends State<HomeTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not cancel. Try again.')),
       );
+      return;
     }
+    // Asking for deletion switched renewal off. Keeping the account does not
+    // switch it back on, so say where to do that.
+    final membership = await _loadMembership();
+    if (!mounted || membership?.billing?.renewalOff != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Renewal is still off. Turn it back on in Manage or cancel.'),
+      ),
+    );
   }
 
   /// Shown only to gym staff.

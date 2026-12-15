@@ -2,14 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_service.dart';
 import '../emirates.dart';
+import '../membership/membership_service.dart';
+import '../theme.dart';
 import 'my_data_screen.dart';
 
 /// Lets a member edit their own name and Emirate. Both are optional.
 /// Pops with true after a successful save.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.authService});
+  const ProfileScreen({
+    super.key,
+    required this.authService,
+    required this.membershipService,
+  });
 
   final AuthService authService;
+  final MembershipService membershipService;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -108,7 +115,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
     try {
       await widget.authService.requestAccountDeletion();
-      if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -116,7 +122,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _saveError = 'Could not request deletion. Try again.';
         });
       }
+      return;
     }
+    // Deletion comes first, so a Stripe problem can never block it.
+    var renewalStillOn = false;
+    try {
+      await widget.membershipService.stopRenewal();
+    } catch (_) {
+      renewalStillOn = true;
+    }
+    if (!mounted) return;
+    if (renewalStillOn) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded, color: AppColors.tangerine),
+          content: const Text(
+            'Your account will be deleted, but renewal is still on. '
+            'Turn it off in Manage or cancel.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
