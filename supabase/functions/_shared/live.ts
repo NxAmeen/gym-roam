@@ -4,7 +4,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
 
-import type { Auth, BillingStatus, BillingStore, StripeApi } from './billing.ts';
+import {
+  type Auth,
+  type BillingStatus,
+  type BillingStore,
+  isAlreadyGone,
+  type StopStore,
+  type StopStripe,
+  type StripeApi,
+} from './billing.ts';
 
 export function env(name: string): string {
   const value = Deno.env.get(name);
@@ -144,6 +152,38 @@ export function stripeApi(stripe: Stripe): StripeApi {
     },
     async updateSubscription(id, params) {
       await stripe.subscriptions.update(id, params);
+    },
+  };
+}
+
+/** The stop list in the database. Service role only. */
+export function supabaseStopStore(client: SupabaseClient): StopStore {
+  return {
+    async nextStops(limit) {
+      const rows = check(await client.rpc('billing_next_stops', { p_limit: limit })) as
+        | { id: string; stripe_subscription_id: string }[]
+        | null;
+      return (rows ?? []).map((row) => ({ id: row.id, subscriptionId: row.stripe_subscription_id }));
+    },
+    async markStop(id, error) {
+      check(await client.rpc('billing_mark_stop', { p_id: id, p_error: error }));
+    },
+  };
+}
+
+/**
+ * Cancels at once. The member is erased and has no access left, so there is no
+ * paid time to run out. Nothing is refunded and no final invoice is made. A
+ * subscription Stripe no longer has counts as done.
+ */
+export function stripeStopApi(stripe: Stripe): StopStripe {
+  return {
+    async cancelSubscription(id) {
+      try {
+        await stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false });
+      } catch (error) {
+        if (!isAlreadyGone(error)) throw error;
+      }
     },
   };
 }
