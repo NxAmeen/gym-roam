@@ -1,0 +1,67 @@
+name: End-to-end tests
+
+# The real dashboard against a fresh local Supabase stack, in Chromium.
+# Not a required check on main yet: the owner decides that in GitHub settings.
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-tests:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_EXPERIMENTAL_STACK: "1"
+      # The tests call the CLI installed below, not npx.
+      SUPABASE_CLI: supabase
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Start local stack
+        run: supabase start
+
+      - name: Reset local database and apply migrations
+        run: supabase db reset
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        working-directory: apps/web
+        run: npm run e2e
+
+      - name: Keep the report when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+
+      - name: Stop local stack
+        if: always()
+        run: supabase stop
