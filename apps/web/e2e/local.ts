@@ -13,17 +13,38 @@ function run(args: string): string {
   return execSync(`${cli} ${args}`, { cwd: repoRoot, env, encoding: 'utf8', stdio: 'pipe' });
 }
 
-/** The local API address and browser key. Never printed. */
-export function localStack(): { url: string; key: string } {
-  const out = run('status --env');
+/**
+ * Reads the local API address and browser key from `supabase status` output.
+ * The CLI prints JSON in some places and KEY="value" lines in others (CI).
+ */
+export function parseStatus(out: string): { url: string; key: string } {
+  let values: Record<string, unknown> = {};
   const json = out.match(/\{[\s\S]*\}/);
-  if (!json) throw new Error('Local Supabase is not running. Start it with `supabase start`.');
-  const status = JSON.parse(json[0]) as Record<string, string>;
-  const url = status.API_URL;
+  if (json) {
+    try {
+      const status = JSON.parse(json[0]) as Record<string, unknown>;
+      values = (status.env as Record<string, unknown> | undefined) ?? status;
+    } catch {
+      values = {};
+    }
+  }
+  for (const [, name, value] of out.matchAll(/^([A-Z_]+)="?([^"\r\n]*)"?\s*$/gm)) {
+    values[name] ??= value;
+  }
+  const url = values.API_URL;
+  const key = values.PUBLISHABLE_KEY;
+  if (typeof url !== 'string' || typeof key !== 'string' || !url || !key) {
+    throw new Error('Local Supabase is not running. Start it with `supabase start`.');
+  }
   if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(url)) {
     throw new Error('Refusing to run end-to-end tests against a non-local database.');
   }
-  return { url, key: status.PUBLISHABLE_KEY };
+  return { url, key };
+}
+
+/** The local API address and browser key. Never printed. */
+export function localStack(): { url: string; key: string } {
+  return parseStatus(run('status --output-format json'));
 }
 
 /** Runs one SQL statement against the local database and returns its rows. */
