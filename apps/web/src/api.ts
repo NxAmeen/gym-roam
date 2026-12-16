@@ -131,6 +131,24 @@ export interface FlaggedVisit {
   reason: string;
 }
 
+/** A Stripe renewal to cancel because the member erased their account. No member details. */
+export interface BillingStop {
+  subscriptionId: string;
+  queuedAt: string;
+  /** Null while it is still waiting. */
+  stoppedAt: string | null;
+  attempts: number;
+  /** A Stripe error code, never a message. */
+  lastError: string | null;
+}
+
+/** An event received from Stripe. */
+export interface PaymentEvent {
+  id: string;
+  type: string;
+  receivedAt: string;
+}
+
 /** One month's calculation. A "period" is one paid membership period. */
 export interface SettlementRun {
   id: string;
@@ -240,6 +258,10 @@ export interface AdminApi {
   addStaff(locationId: string, email: string): Promise<void>;
   removeStaff(locationId: string, userId: string): Promise<void>;
   listFlaggedVisits(): Promise<FlaggedVisit[]>;
+  /** Waiting ones, then those finished in the last 30 days. */
+  listBillingStops(): Promise<BillingStop[]>;
+  /** The latest 100, newest first. */
+  listPaymentEvents(): Promise<PaymentEvent[]>;
   /** Null until an administrator sets it. */
   gymShare(): Promise<number | null>;
   setGymShare(percent: number): Promise<void>;
@@ -530,6 +552,20 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         seenAt: row.seen_at!,
         reason: row.reason!,
       }));
+    },
+    async listBillingStops() {
+      const rows = await call<Row[]>('admin_list_billing_stops');
+      return rows.map((row) => ({
+        subscriptionId: row.stripe_subscription_id!,
+        queuedAt: row.queued_at!,
+        stoppedAt: row.stopped_at,
+        attempts: Number(row.attempts),
+        lastError: row.last_error,
+      }));
+    },
+    async listPaymentEvents() {
+      const rows = await call<Row[]>('admin_list_payment_events');
+      return rows.map((row) => ({ id: row.id!, type: row.type!, receivedAt: row.received_at! }));
     },
     async listWorkouts() {
       const rows = await call<(Omit<Workout, 'durationMin'> & { duration_min: number })[]>(

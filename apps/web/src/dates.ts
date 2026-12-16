@@ -22,3 +22,15 @@ export function monthName(month: string): string {
     timeZone: 'UTC',
   }).format(new Date(month));
 }
+
+/** For example "11 Dec 2026, 00:30", on the UAE clock. */
+export function uaeDateTime(moment: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Dubai',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(moment));
+}
