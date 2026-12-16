@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { AdminApi, FlaggedVisit } from './api';
 import { uaeDateTime } from './dates';
+import { Ltr } from './Ltr';
 
 const reasons: Record<string, string> = {
   invalid_code: 'Code not recognised',
@@ -51,9 +52,11 @@ export function Flagged({ api }: { api: AdminApi }) {
           <tbody>
             {visits.map((visit) => (
               <tr key={visit.id}>
-                <td>{uaeDateTime(visit.seenAt)}</td>
+                <td>
+                  <Ltr>{uaeDateTime(visit.seenAt)}</Ltr>
+                </td>
                 <td>{`${visit.gymName}, ${visit.partnerName}`}</td>
-                <td>{visit.staffEmail ?? 'Account removed'}</td>
+                <td>{visit.staffEmail ? <Ltr>{visit.staffEmail}</Ltr> : 'Account removed'}</td>
                 <td>{reasons[visit.reason] ?? visit.reason}</td>
               </tr>
             ))}

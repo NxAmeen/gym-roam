@@ -1,5 +1,8 @@
 import { useId } from 'react';
 
+// Emails, passwords, numbers and phone numbers always read left to right.
+const ltrTypes = ['email', 'password', 'number', 'tel'];
+
 /** A labelled text input. */
 export function Field({
   label,
@@ -8,6 +11,7 @@ export function Field({
   type = 'text',
   required = false,
   step,
+  ltr = false,
 }: {
   label: string;
   value: string;
@@ -16,8 +20,11 @@ export function Field({
   required?: boolean;
   /** For numbers: "0.01" allows fils. */
   step?: string;
+  /** Keep the box left-to-right in an Arabic page: references, codes, licence numbers. */
+  ltr?: boolean;
 }) {
   const id = useId();
+  const leftToRight = ltr || ltrTypes.includes(type);
   return (
     <>
       <label htmlFor={id}>{label}</label>
@@ -27,6 +34,7 @@ export function Field({
         value={value}
         required={required}
         step={step}
+        dir={leftToRight ? 'ltr' : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
     </>

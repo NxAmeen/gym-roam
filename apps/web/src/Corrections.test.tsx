@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, Correction, Partner, SettlementRun } from './api';
 import { Settlements } from './Settlements';
+import { isLtr, wholeText } from './test-text';
 
 afterEach(cleanup);
 
@@ -78,7 +79,7 @@ const failing = (code: string) =>
 
 async function open(api: AdminApi) {
   render(<Settlements api={api} />);
-  await screen.findByText('Partner One, October 2026: +AED 25.00. Visits missed');
+  await screen.findByText(wholeText('Partner One, October 2026: +AED 25.00. Visits missed'));
   await screen.findByRole('option', { name: 'Partner One' });
   await screen.findByText('Gyms’ share (%)');
   await screen.findByRole('table');
@@ -101,7 +102,8 @@ describe('corrections', () => {
   it('shows the corrections in the month and in each gym’s amount', async () => {
     await open(fakeApi());
 
-    expect(screen.getByText('Corrections: +AED 25.00')).toBeTruthy();
+    expect(screen.getByText(wholeText('Corrections: +AED 25.00'))).toBeTruthy();
+    expect(screen.getAllByText('+AED 25.00').every(isLtr)).toBe(true);
     expect(screen.getByRole('row', { name: /Partner One 1 \+AED 25\.00 AED 95\.00/ })).toBeTruthy();
   });
 
@@ -161,7 +163,8 @@ describe('corrections', () => {
     const part = { ...waiting, amount: -120, used: -95, waiting: -25 };
     render(<Settlements api={fakeApi({ listCorrections: vi.fn(async () => [part]) })} />);
 
-    await screen.findByText('Partly used, -AED 25.00 waiting');
+    await screen.findByText(wholeText('Partly used, -AED 25.00 waiting'));
+    expect(isLtr(screen.getByText('-AED 25.00'))).toBe(true);
   });
 
   it('asks for a new calculation before approval', async () => {

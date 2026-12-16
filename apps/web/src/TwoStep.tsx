@@ -61,13 +61,13 @@ export function TwoStep({
               <p>Scan this with your authenticator app, then type the code it shows.</p>
               <img src={setup.qrCode} alt="QR code for your authenticator app" width="200" />
               <p>
-                Cannot scan? Type this key into the app: <code>{setup.secret}</code>
+                Cannot scan? Type this key into the app: <code dir="ltr">{setup.secret}</code>
               </p>
             </>
           ) : (
             <p>Type the code from your authenticator app.</p>
           )}
-          <Field label="6-digit code" value={code} onChange={setCode} required />
+          <Field label="6-digit code" ltr value={code} onChange={setCode} required />
           <button type="submit">Confirm code</button>
         </form>
       )}

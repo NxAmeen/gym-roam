@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { AdminApi, OwnerLocation, VisitCount } from './api';
 import { uaeDay } from './dates';
 import { Field } from './Field';
+import { Ltr } from './Ltr';
 import { OwnerStatements } from './OwnerStatements';
 
 const rangeProblem = 'Choose an end date after the start, at most 92 days apart.';
@@ -156,7 +157,9 @@ export function Owner({ api }: { api: AdminApi }) {
               <tbody>
                 {counts.map((count) => (
                   <tr key={`${count.locationId} ${count.day}`}>
-                    <td>{count.day}</td>
+                    <td>
+                      <Ltr>{count.day}</Ltr>
+                    </td>
                     <td>{nameOf(count.locationId)}</td>
                     <td>{count.visits}</td>
                     <td>
@@ -177,7 +180,9 @@ export function Owner({ api }: { api: AdminApi }) {
         {times && (
           <>
             <h3>Visit times: {times.title}</h3>
-            <p>{times.list}</p>
+            <p>
+              <Ltr>{times.list}</Ltr>
+            </p>
           </>
         )}
       </section>
