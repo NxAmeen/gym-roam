@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, SettlementRun } from './api';
@@ -127,6 +127,29 @@ describe('settlements', () => {
     );
 
     await screen.findByText(/2 periods have no price recorded/);
+  });
+
+  it('keeps a share typed before the saved one has loaded', async () => {
+    // Found by the end-to-end test: the late load used to wipe what was typed.
+    for (const saved of [null, 60]) {
+      let finish: (percent: number | null) => void = () => {};
+      const api = fakeApi({
+        gymShare: vi.fn(() => new Promise<number | null>((resolve) => (finish = resolve))),
+      });
+      await openSettlements(api);
+
+      fireEvent.change(input('Gyms’ share (%)'), { target: { value: '70' } });
+      await act(async () => finish(saved));
+
+      expect(input('Gyms’ share (%)').value).toBe('70');
+      cleanup();
+    }
+  });
+
+  it('shows the saved share when nothing was typed', async () => {
+    await openSettlements(fakeApi({ gymShare: vi.fn(async () => 60) }));
+
+    await waitFor(() => expect(input('Gyms’ share (%)').value).toBe('60'));
   });
 
   it('saves the gyms’ share', async () => {
