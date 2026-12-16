@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { AdminApi, FlaggedVisit } from './api';
+import { uaeDateTime } from './dates';
 
 const reasons: Record<string, string> = {
   invalid_code: 'Code not recognised',
@@ -12,18 +13,6 @@ const reasons: Record<string, string> = {
   location_unavailable: 'Gym could not admit members',
   staff_removed: 'Staff member removed',
 };
-
-// For example "11 Dec 2026, 00:30", on the UAE clock.
-function uaeDateTime(moment: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Dubai',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(moment));
-}
 
 /** Offline check-ins that failed the server's check. */
 export function Flagged({ api }: { api: AdminApi }) {

@@ -10,6 +10,7 @@ import type {
   SecondStep,
 } from './api';
 import { Field } from './Field';
+import { Billing } from './Billing';
 import { Flagged } from './Flagged';
 import { Owner } from './Owner';
 import { Programs } from './Programs';
@@ -92,6 +93,7 @@ export function App({ api }: { api: AdminApi }) {
             {section === 'Programs' && <Programs api={api} />}
             {section === 'Flagged visits' && <Flagged api={api} />}
             {section === 'Settlements' && <Settlements api={api} />}
+            {section === 'Billing' && <Billing api={api} />}
           </>
         )}
         {access === 'owner' && <Owner api={api} />}
@@ -108,7 +110,14 @@ const roleNames: Record<Exclude<Access, 'loading' | 'signedOut'>, string> = {
   none: 'No access',
 };
 
-const sections = ['Gyms', 'Workouts', 'Programs', 'Flagged visits', 'Settlements'] as const;
+const sections = [
+  'Gyms',
+  'Workouts',
+  'Programs',
+  'Flagged visits',
+  'Settlements',
+  'Billing',
+] as const;
 type Section = (typeof sections)[number];
 
 function AdminMenu({
