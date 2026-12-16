@@ -89,7 +89,8 @@ describe('two-step sign-in', () => {
     click('Set up authenticator app');
     const image = await screen.findByRole('img', { name: 'QR code for your authenticator app' });
     expect(image.getAttribute('src')).toBe(setup.qrCode);
-    expect(screen.getByText('TESTSECRET')).toBeTruthy();
+    expect(screen.getByText('TESTSECRET').getAttribute('dir')).toBe('ltr');
+    expect(screen.getByLabelText('6-digit code').getAttribute('dir')).toBe('ltr');
 
     type('6-digit code', '123 456');
     click('Confirm code');

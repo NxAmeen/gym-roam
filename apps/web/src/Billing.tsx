@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { AdminApi, BillingStop, PaymentEvent } from './api';
 import { uaeDateTime } from './dates';
+import { Ltr } from './Ltr';
 
 // The runbook's rule: a cancellation still waiting after 2 hours needs a person.
 const stuckAfterMs = 2 * 60 * 60 * 1000;
@@ -65,11 +66,15 @@ export function Billing({ api }: { api: AdminApi }) {
           <tbody>
             {stops.map((stop) => (
               <tr key={stop.subscriptionId}>
-                <td>{stop.subscriptionId}</td>
-                <td>{uaeDateTime(stop.queuedAt)}</td>
+                <td>
+                  <Ltr>{stop.subscriptionId}</Ltr>
+                </td>
+                <td>
+                  <Ltr>{uaeDateTime(stop.queuedAt)}</Ltr>
+                </td>
                 <StopStatus stop={stop} />
                 <td>{stop.attempts}</td>
-                <td>{stop.lastError ?? 'None'}</td>
+                <td>{stop.lastError ? <Ltr>{stop.lastError}</Ltr> : 'None'}</td>
               </tr>
             ))}
           </tbody>
@@ -96,9 +101,15 @@ export function Billing({ api }: { api: AdminApi }) {
           <tbody>
             {events.map((event) => (
               <tr key={event.id}>
-                <td>{uaeDateTime(event.receivedAt)}</td>
-                <td>{event.type}</td>
-                <td>{event.id}</td>
+                <td>
+                  <Ltr>{uaeDateTime(event.receivedAt)}</Ltr>
+                </td>
+                <td>
+                  <Ltr>{event.type}</Ltr>
+                </td>
+                <td>
+                  <Ltr>{event.id}</Ltr>
+                </td>
               </tr>
             ))}
           </tbody>

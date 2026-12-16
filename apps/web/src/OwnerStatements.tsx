@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { AdminApi, OwnerCorrection, StatementLine } from './api';
 import { longDay, monthName } from './dates';
+import { Ltr } from './Ltr';
 import { aed, signedAed } from './money';
 
 /** What the platform owes for each approved month. Drafts are never sent. */
@@ -57,7 +58,9 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
                         : line.branchName}
                     </td>
                     <td>{line.paidVisits}</td>
-                    <td>{aed(line.amount)}</td>
+                    <td>
+                      <Ltr>{aed(line.amount)}</Ltr>
+                    </td>
                   </tr>
                 ))}
                 {fixes.map((fix, index) => (
@@ -67,7 +70,9 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
                       {severalBusinesses ? `, ${fix.partnerName}` : ''}
                     </td>
                     <td />
-                    <td>{signedAed(fix.amount)}</td>
+                    <td>
+                      <Ltr>{signedAed(fix.amount)}</Ltr>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -75,7 +80,9 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
                 <tr>
                   <th scope="row">Total</th>
                   <td>{rows.reduce((sum, line) => sum + line.paidVisits, 0)}</td>
-                  <td>{aed(sum(all))}</td>
+                  <td>
+                    <Ltr>{aed(sum(all))}</Ltr>
+                  </td>
                 </tr>
               </tfoot>
             </table>
@@ -84,14 +91,18 @@ export function OwnerStatements({ api }: { api: AdminApi }) {
             {[...new Map(all.map((entry) => [entry.partnerName, entry])).values()].map((line) => {
               // Less than half a fils is zero, after adding up decimals.
               const owed = sum(all.filter((entry) => entry.partnerName === line.partnerName));
-              const state = line.paidOn
-                ? `Paid on ${longDay(line.paidOn)}, reference ${line.reference}`
-                : owed < 0.005
+              const state = line.paidOn ? (
+                <>
+                  {`Paid on ${longDay(line.paidOn)}, reference `}
+                  <Ltr>{line.reference}</Ltr>
+                </>
+              ) : owed < 0.005
                   ? 'Nothing to pay'
                   : 'Not paid yet';
               return (
                 <p key={line.partnerName}>
-                  {severalBusinesses ? `${line.partnerName}: ${state}` : state}
+                  {severalBusinesses && `${line.partnerName}: `}
+                  {state}
                 </p>
               );
             })}

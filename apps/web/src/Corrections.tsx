@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import type { AdminApi, Correction, Partner } from './api';
 import { monthName } from './dates';
 import { Field } from './Field';
+import { Ltr } from './Ltr';
 import { signedAed } from './money';
 
 function messageFor(error: unknown): string {
@@ -20,11 +21,15 @@ function messageFor(error: unknown): string {
   return 'Something went wrong. Try again.';
 }
 
-function stateOf(correction: Correction): string {
+function stateOf(correction: Correction): ReactNode {
   if (correction.withdrawn) return 'Withdrawn';
   if (correction.waiting === 0) return 'Used';
   if (correction.used === 0) return 'Waiting';
-  return `Partly used, ${signedAed(correction.waiting)} waiting`;
+  return (
+    <>
+      Partly used, <Ltr>{signedAed(correction.waiting)}</Ltr> waiting
+    </>
+  );
 }
 
 function Row({
@@ -45,7 +50,11 @@ function Row({
 
   return (
     <li>
-      <span>{`${what}: ${signedAed(correction.amount)}. ${correction.reason}`}</span>
+      <span>
+        {`${what}: `}
+        <Ltr>{signedAed(correction.amount)}</Ltr>
+        {`. ${correction.reason}`}
+      </span>
       <span className="status">{stateOf(correction)}</span>
       {/* Only while no approved month has used any of it. */}
       {!correction.withdrawn && correction.used === 0 && !asking && (

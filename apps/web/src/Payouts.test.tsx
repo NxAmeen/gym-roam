@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, SettlementPartner, SettlementRun } from './api';
 import { Settlements } from './Settlements';
+import { isLtr, wholeText } from './test-text';
 
 afterEach(() => {
   cleanup();
@@ -77,7 +78,8 @@ describe('payouts', () => {
     await open(fakeApi());
 
     expect(screen.getByText('Not paid yet')).toBeTruthy();
-    expect(screen.getByText('Paid on 5 December 2026, reference REF-2')).toBeTruthy();
+    expect(screen.getByText(wholeText('Paid on 5 December 2026, reference REF-2'))).toBeTruthy();
+    expect(isLtr(screen.getByText('REF-2'))).toBe(true);
   });
 
   it('records a payout with today in the UAE as the first date', async () => {

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { SettlementPartner } from './api';
 import { longDay, uaeDay } from './dates';
 import { Field } from './Field';
+import { Ltr } from './Ltr';
 
 /** Whether one gym has been paid for the month, and the controls to change it. */
 export function PayoutCell({
@@ -34,7 +35,13 @@ export function PayoutCell({
         <span>Not paid yet</span>
         <form onSubmit={record}>
           <Field label={`Date paid to ${name}`} type="date" value={paidOn} onChange={setPaidOn} required />
-          <Field label={`Bank reference for ${name}`} value={reference} onChange={setReference} required />
+          <Field
+            label={`Bank reference for ${name}`}
+            ltr
+            value={reference}
+            onChange={setReference}
+            required
+          />
           <button type="submit" aria-label={`Record payout to ${name}`}>
             Record payout
           </button>
@@ -50,7 +57,10 @@ export function PayoutCell({
 
   return (
     <>
-      <span>{`Paid on ${longDay(partner.paidOn!)}, reference ${partner.reference}`}</span>
+      <span>
+        {`Paid on ${longDay(partner.paidOn!)}, reference `}
+        <Ltr>{partner.reference}</Ltr>
+      </span>
       {!cancelling && (
         <button
           type="button"

@@ -4,6 +4,7 @@ import type { AdminApi, SettlementPartner, SettlementRun } from './api';
 import { Corrections } from './Corrections';
 import { Field } from './Field';
 import { PayoutCell } from './PayoutCell';
+import { Ltr } from './Ltr';
 import { aed, signedAed } from './money';
 
 // The month before this one on the UAE clock, as "2026-01".
@@ -131,12 +132,20 @@ export function Settlements({ api }: { api: AdminApi }) {
           <>
             <p>{`${approved ? 'Approved and locked' : 'Draft'}, calculated at ${run.sharePercent}% to gyms.`}</p>
             <p>{`Membership periods: ${run.periods} (${run.periodsWithoutVisits} with no visits)`}</p>
-            <p>{`Collected: ${aed(run.collected)}`}</p>
-            <p>{`To gyms: ${aed(run.gymsTotal)}`}</p>
+            <p>
+              Collected: <Ltr>{aed(run.collected)}</Ltr>
+            </p>
+            <p>
+              To gyms: <Ltr>{aed(run.gymsTotal)}</Ltr>
+            </p>
             {run.correctionsTotal !== 0 && (
-              <p>{`Corrections: ${signedAed(run.correctionsTotal)}`}</p>
+              <p>
+                Corrections: <Ltr>{signedAed(run.correctionsTotal)}</Ltr>
+              </p>
             )}
-            <p>{`Kept by the platform: ${aed(run.platformKept)}`}</p>
+            <p>
+              Kept by the platform: <Ltr>{aed(run.platformKept)}</Ltr>
+            </p>
             {stale && <p role="alert">Corrections changed. Calculate again before approving.</p>}
             {run.periodsWithoutPrice > 0 && (
               <p role="alert">
@@ -163,10 +172,12 @@ export function Settlements({ api }: { api: AdminApi }) {
                         <td>
                           {partner.correctionsAmount === 0
                             ? ''
-                            : signedAed(partner.correctionsAmount)}
+                            : <Ltr>{signedAed(partner.correctionsAmount)}</Ltr>}
                         </td>
                       )}
-                      <td>{aed(partner.netAmount)}</td>
+                      <td>
+                        <Ltr>{aed(partner.netAmount)}</Ltr>
+                      </td>
                       {approved && (
                         <td className="payout">
                           <PayoutCell

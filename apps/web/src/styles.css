@@ -73,7 +73,7 @@ h4 {
   font-weight: 700;
 }
 
-/* The page: a navy menu on the left, the work on the right. */
+/* The page: a navy menu at the start (left in English, right in Arabic), then the work. */
 .shell {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
@@ -115,7 +115,7 @@ h4 {
   padding: 0.6rem 0.75rem;
   background: transparent;
   color: #c9ccf2;
-  text-align: left;
+  text-align: start;
 }
 
 .sidebar nav button:hover {
@@ -308,7 +308,7 @@ th {
 
 th,
 td {
-  text-align: left;
+  text-align: start;
   padding: 0.5rem 0.6rem;
   border-bottom: 1px solid var(--line);
 }
@@ -321,7 +321,7 @@ td button {
 
 /* Controls placed straight in a card, outside a form, need their own space. */
 section > label {
-  margin-right: 0.5rem;
+  margin-inline-end: 0.5rem;
 }
 
 section > button {
@@ -342,8 +342,8 @@ section[aria-label='Monthly statements'] table {
 .desk-staff {
   flex-basis: 100%;
   margin: 0 0 0.75rem;
-  padding-left: 1rem;
-  border-left: 3px solid var(--tint);
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid var(--tint);
 }
 
 .desk-staff h4 {
@@ -428,6 +428,11 @@ section[aria-label='Monthly statements'] table {
     display: block;
     overflow-x: auto;
   }
+}
+
+/* Emails, IDs, references, amounts and dates: left to right, never split across lines. */
+bdi[dir='ltr'] {
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

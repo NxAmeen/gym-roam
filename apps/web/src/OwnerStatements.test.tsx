@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, OwnerCorrection, StatementLine } from './api';
 import { OwnerStatements } from './OwnerStatements';
+import { isLtr, wholeText } from './test-text';
 
 afterEach(cleanup);
 
@@ -78,7 +79,8 @@ describe('owner statements', () => {
     const paid = { ...line, paidOn: '2026-12-05', reference: 'REF-1' };
     showing([paid, { ...paid, locationId: 'l2', branchName: 'JLT' }]);
 
-    await screen.findByText('Paid on 5 December 2026, reference REF-1');
+    await screen.findByText(wholeText('Paid on 5 December 2026, reference REF-1'));
+    expect(isLtr(screen.getByText('REF-1'))).toBe(true);
     expect(screen.queryByText('Not paid yet')).toBeNull();
   });
 
@@ -88,7 +90,7 @@ describe('owner statements', () => {
       { ...line, partnerName: 'Other Gyms', locationId: 'l9', branchName: 'Reem' },
     ]);
 
-    await screen.findByText('Test Fitness: Paid on 5 December 2026, reference REF-1');
+    await screen.findByText(wholeText('Test Fitness: Paid on 5 December 2026, reference REF-1'));
     expect(screen.getByText('Other Gyms: Not paid yet')).toBeTruthy();
   });
 

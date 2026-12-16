@@ -105,13 +105,20 @@ describe('settlements', () => {
     await openSettlements(fakeApi());
 
     await screen.findByText('Draft, calculated at 70% to gyms.');
-    expect(screen.getByText('Collected: AED 700.00')).toBeTruthy();
-    expect(screen.getByText('To gyms: AED 280.00')).toBeTruthy();
-    expect(screen.getByText('Kept by the platform: AED 420.00')).toBeTruthy();
+    for (const [words, amount] of [
+      ['Collected', 'AED 700.00'],
+      ['To gyms', 'AED 280.00'],
+      ['Kept by the platform', 'AED 420.00'],
+    ]) {
+      // The amount stays left-to-right inside the sentence.
+      const value = screen.getByText(amount);
+      expect(value.closest('bdi[dir="ltr"]')).toBeTruthy();
+      expect(value.closest('p')!.textContent).toBe(`${words}: ${amount}`);
+    }
     expect(screen.getByText('Membership periods: 3 (1 with no visits)')).toBeTruthy();
     const row = within((await screen.findByText('Partner One')).closest('tr')!);
     expect(row.getByText('8')).toBeTruthy();
-    expect(row.getByText('AED 204.17')).toBeTruthy();
+    expect(row.getByText('AED 204.17').closest('bdi[dir="ltr"]')).toBeTruthy();
   });
 
   it('warns about periods with no recorded price', async () => {

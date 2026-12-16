@@ -12,6 +12,7 @@ import type {
 import { Field } from './Field';
 import { Billing, isStuck } from './Billing';
 import { Flagged } from './Flagged';
+import { Ltr } from './Ltr';
 import { Owner } from './Owner';
 import { Programs } from './Programs';
 import { Settlements } from './Settlements';
@@ -253,7 +254,9 @@ function DeskStaff({
       <ul>
         {staff.map((person) => (
           <li key={person.userId}>
-            <span>{person.email}</span>
+            <span>
+              <Ltr>{person.email}</Ltr>
+            </span>
             <button
               type="button"
               aria-label={`Remove ${person.email} from the desk at ${location.name}`}
@@ -422,6 +425,7 @@ function Business({
       <form onSubmit={saveDetails}>
         <Field
           label="Trade licence number"
+          ltr
           value={details.tradeLicenceNumber}
           onChange={set('tradeLicenceNumber')}
         />
@@ -432,7 +436,12 @@ function Business({
           value={details.contactEmail}
           onChange={set('contactEmail')}
         />
-        <Field label="Contact phone" value={details.contactPhone} onChange={set('contactPhone')} />
+        <Field
+          label="Contact phone"
+          ltr
+          value={details.contactPhone}
+          onChange={set('contactPhone')}
+        />
         <button type="submit">Save details</button>
       </form>
 
@@ -440,7 +449,9 @@ function Business({
       <ul>
         {owners.map((owner) => (
           <li key={owner.userId}>
-            <span>{owner.email}</span>
+            <span>
+              <Ltr>{owner.email}</Ltr>
+            </span>
             <button
               type="button"
               aria-label={`Remove ${owner.email} from ${partner.legalName}`}
