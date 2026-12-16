@@ -217,8 +217,9 @@ marks it done. A failed try stays on the list and is tried again an hour later.
 
 Nothing is needed day to day. Check it on the dashboard under **Billing**: it
 lists waiting cancellations, those finished in the last 30 days, and the latest
-Stripe events. One waiting more than two hours shows as "Stuck". The page only
-shows; it changes nothing. Without the dashboard, the same check in SQL:
+Stripe events. One waiting more than two hours shows as "Stuck", and the menu
+shows how many are stuck beside **Billing**. The page only shows; it changes
+nothing. Without the dashboard, the same check in SQL:
 
 ```sql
 select count(*) filter (where stopped_at is null) as waiting,
