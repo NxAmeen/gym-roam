@@ -10,3 +10,5 @@ build/
 supabase/.temp/
 supabase/.branches/
 dist/
+playwright-report/
+test-results/

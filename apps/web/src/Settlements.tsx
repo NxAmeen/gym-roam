@@ -74,7 +74,8 @@ export function Settlements({ api }: { api: AdminApi }) {
   useEffect(() => {
     api
       .gymShare()
-      .then((percent) => setShare(percent === null ? '' : String(percent)))
+      // Only fills an empty field: never wipe what the administrator already typed.
+      .then((percent) => setShare((typed) => typed || (percent === null ? '' : String(percent))))
       .catch(() => setProblem('Could not load the gyms’ share.'));
   }, [api]);
 
