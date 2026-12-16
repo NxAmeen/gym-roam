@@ -15,3 +15,8 @@ String formatDateTime(DateTime moment) {
   String two(int value) => value.toString().padLeft(2, '0');
   return '${formatDate(local)}, ${two(local.hour)}:${two(local.minute)}';
 }
+
+/// Keeps a value, such as a date that starts a line, reading left to right in a
+/// right-to-left (Arabic) layout. Wraps it in the Unicode left-to-right isolate
+/// marks (U+2066 and U+2069). For the screen only, never for copied text.
+String isolateLtr(String text) => '\u2066$text\u2069';
