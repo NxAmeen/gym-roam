@@ -47,16 +47,50 @@ export function localStack(): { url: string; key: string } {
   return parseStatus(run('status --output-format json'));
 }
 
-/** Runs one SQL statement against the local database and returns its rows. */
-export function localSql(sql: string): Record<string, unknown>[] {
+/**
+ * Reads the rows from `supabase db query --output-format json` output. Locally
+ * the CLI wraps them as {"rows": [...]}; in CI it prints a bare list.
+ */
+export function parseRows(out: string): Record<string, unknown>[] {
+  const list = out.indexOf('[');
+  const object = out.indexOf('{');
+  const starts = [list, object].filter((at) => at >= 0);
+  if (starts.length > 0) {
+    const start = Math.min(...starts);
+    const end = out.lastIndexOf(start === list ? ']' : '}');
+    try {
+      const value = JSON.parse(out.slice(start, end + 1)) as unknown;
+      if (Array.isArray(value)) return value as Record<string, unknown>[];
+      const rows = (value as { rows?: unknown }).rows;
+      if (Array.isArray(rows)) return rows as Record<string, unknown>[];
+    } catch {
+      // Falls through to the error below.
+    }
+  }
+  throw new Error('Could not read the query result from the Supabase CLI.');
+}
+
+function runSqlFile(sql: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'e2e-sql-'));
   try {
     const file = join(dir, 'setup.sql');
     writeFileSync(file, sql);
-    const out = run(`db query --output-format json -f "${file}"`);
-    const json = out.match(/\{[\s\S]*\}/);
-    return json ? ((JSON.parse(json[0]) as { rows?: Record<string, unknown>[] }).rows ?? []) : [];
+    // Throws if the statement fails: the CLI then exits with an error.
+    return run(`db query --output-format json -f "${file}"`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** Runs one SQL query against the local database and returns its rows. */
+export function localSql(sql: string): Record<string, unknown>[] {
+  return parseRows(runSqlFile(sql));
+}
+
+/**
+ * Runs one SQL statement that returns no rows, such as a `do` block. Only its
+ * success counts: in CI the CLI prints just "DO" for these.
+ */
+export function localExec(sql: string): void {
+  runSqlFile(sql);
 }
