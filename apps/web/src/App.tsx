@@ -10,7 +10,7 @@ import type {
   SecondStep,
 } from './api';
 import { Field } from './Field';
-import { Billing } from './Billing';
+import { Billing, isStuck } from './Billing';
 import { Flagged } from './Flagged';
 import { Owner } from './Owner';
 import { Programs } from './Programs';
@@ -129,40 +129,52 @@ function AdminMenu({
   section: Section;
   onSelect: (section: Section) => void;
 }) {
-  const [waiting, setWaiting] = useState(0);
+  const [flagged, setFlagged] = useState(0);
+  const [stuck, setStuck] = useState(0);
   const countId = useId();
 
   useEffect(() => {
-    // Only a hint for the menu. If it fails, the count is left off.
+    // Only hints for the menu. If one fails, that count is left off.
     Promise.resolve()
       .then(() => api.listFlaggedVisits())
-      .then((visits) => setWaiting(visits.length))
-      .catch(() => setWaiting(0));
+      .then((visits) => setFlagged(visits.length))
+      .catch(() => setFlagged(0));
+    Promise.resolve()
+      .then(() => api.listBillingStops())
+      .then((stops) => setStuck(stops.filter(isStuck).length))
+      .catch(() => setStuck(0));
   }, [api]);
+
+  const counts: Partial<Record<Section, { count: number; words: string }>> = {
+    'Flagged visits': { count: flagged, words: 'waiting' },
+    Billing: { count: stuck, words: 'stuck' },
+  };
 
   return (
     <nav aria-label="Sections">
-      {sections.map((name) => {
-        const counted = name === 'Flagged visits' && waiting > 0;
+      {sections.map((name, index) => {
+        const hint = counts[name];
+        const counted = hint !== undefined && hint.count > 0;
+        const id = `${countId}-${index}`;
         return (
           <Fragment key={name}>
             <button
               type="button"
               aria-current={section === name ? 'page' : undefined}
-              aria-describedby={counted ? countId : undefined}
+              aria-describedby={counted ? id : undefined}
               onClick={() => onSelect(name)}
             >
               {name}
               {counted && (
                 <span className="badge" aria-hidden="true">
-                  {waiting}
+                  {hint.count}
                 </span>
               )}
             </button>
-            {/* Read out as the button's description, so its name stays "Flagged visits". */}
+            {/* Read out as the button's description, so its name stays the section's name. */}
             {counted && (
-              <span className="visually-hidden" id={countId}>
-                {`${waiting} waiting`}
+              <span className="visually-hidden" id={id}>
+                {`${hint.count} ${hint.words}`}
               </span>
             )}
           </Fragment>

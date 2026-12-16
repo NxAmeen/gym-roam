@@ -176,3 +176,55 @@ describe('billing', () => {
     expect(api.listPaymentEvents).not.toHaveBeenCalled();
   });
 });
+
+describe('stuck count in the menu', () => {
+  const stuck = (id: string): BillingStop => ({ ...waiting, subscriptionId: id, queuedAt: minutesAgo(121) });
+
+  it('shows how many cancellations are stuck, beside the menu item', async () => {
+    const api = fakeApi({ listBillingStops: vi.fn(async () => [stuck('a'), stuck('b'), waiting, stopped]) });
+    render(<App api={api} />);
+
+    const button = await screen.findByRole('button', { name: 'Billing', description: '2 stuck' });
+    expect(button.querySelector('.badge')?.textContent).toBe('2');
+  });
+
+  it('shows no count for entries under 2 hours or already stopped', async () => {
+    const api = fakeApi({
+      listBillingStops: vi.fn(async () => [{ ...waiting, queuedAt: minutesAgo(119) }, stopped]),
+    });
+    render(<App api={api} />);
+
+    const button = await screen.findByRole('button', { name: 'Billing' });
+    await vi.waitFor(() => expect(api.listBillingStops).toHaveBeenCalled());
+    expect(button.querySelector('.badge')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('leaves the count off if the list cannot be loaded, and the menu still works', async () => {
+    const api = fakeApi({
+      listBillingStops: vi.fn(async () => {
+        throw new Error('permission denied');
+      }),
+    });
+    render(<App api={api} />);
+
+    const button = await screen.findByRole('button', { name: 'Billing' });
+    await vi.waitFor(() => expect(api.listBillingStops).toHaveBeenCalled());
+    expect(button.querySelector('.badge')).toBeNull();
+    fireEvent.click(button);
+    expect(await screen.findByText('Could not load cancellations.')).toBeTruthy();
+  });
+
+  it('shows the flagged visits count alongside it', async () => {
+    const api = fakeApi({
+      listBillingStops: vi.fn(async () => [stuck('a')]),
+      listFlaggedVisits: vi.fn(async () => [
+        { id: 'f1', partnerName: 'P', gymName: 'G', staffEmail: null, seenAt: minutesAgo(5), reason: 'expired' },
+      ]),
+    });
+    render(<App api={api} />);
+
+    await screen.findByRole('button', { name: 'Billing', description: '1 stuck' });
+    await screen.findByRole('button', { name: 'Flagged visits', description: '1 waiting' });
+  });
+});

@@ -6,6 +6,11 @@ import { uaeDateTime } from './dates';
 // The runbook's rule: a cancellation still waiting after 2 hours needs a person.
 const stuckAfterMs = 2 * 60 * 60 * 1000;
 
+/** Still waiting after 2 hours. Used by the page and the menu count. */
+export function isStuck(stop: BillingStop): boolean {
+  return !stop.stoppedAt && Date.now() - new Date(stop.queuedAt).getTime() > stuckAfterMs;
+}
+
 type Loaded<T> = T[] | 'failed' | undefined;
 
 function load<T>(fetch: () => Promise<T[]>, set: (value: Loaded<T>) => void) {
@@ -16,9 +21,7 @@ function load<T>(fetch: () => Promise<T[]>, set: (value: Loaded<T>) => void) {
 
 function StopStatus({ stop }: { stop: BillingStop }) {
   if (stop.stoppedAt) return <td>{`Stopped ${uaeDateTime(stop.stoppedAt)}`}</td>;
-  if (Date.now() - new Date(stop.queuedAt).getTime() > stuckAfterMs) {
-    return <td className="problem">Stuck. See runbook section 7</td>;
-  }
+  if (isStuck(stop)) return <td className="problem">Stuck. See runbook section 7</td>;
   return <td>Waiting</td>;
 }
 
