@@ -133,7 +133,8 @@ void main() {
     await tapVisible(tester, 'History');
 
     expect(find.text('Sample: Easy cardio'), findsOneWidget);
-    expect(find.text('9 January 2027, 20 min'), findsOneWidget);
+    // The date is isolated left-to-right (U+2066 ... U+2069) for Arabic layouts.
+    expect(find.text('\u20669 January 2027\u2069, 20 min'), findsOneWidget);
   });
 
   testWidgets('history stays open without a membership', (tester) async {

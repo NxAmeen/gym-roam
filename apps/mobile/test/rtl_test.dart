@@ -1,5 +1,6 @@
 // The app laid out right-to-left, ready for Arabic later. The text is still
 // English, so only placement and direction are checked here.
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_mobile/auth/sign_in_screen.dart';
 import 'package:gym_mobile/checkin/checkin_service.dart';
@@ -8,6 +9,8 @@ import 'package:gym_mobile/checkin/staff_checkin_screen.dart';
 import 'package:gym_mobile/home/home_screen.dart';
 import 'package:gym_mobile/home/home_tab.dart';
 import 'package:gym_mobile/membership/membership_service.dart';
+import 'package:gym_mobile/profile/my_data_screen.dart';
+import 'package:gym_mobile/workouts/history_screen.dart';
 import 'package:gym_mobile/workouts/workout_service.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -179,5 +182,97 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  // Lines that start with a date: the date is isolated left-to-right, between
+  // the Unicode marks U+2066 and U+2069, so it does not get jumbled.
+  const lri = '\u2066';
+  const pdi = '\u2069';
+
+  testWidgets('workout history keeps its date left-to-right', (tester) async {
+    await tester.pumpWidget(rtl(HistoryScreen(
+      workoutService: FakeWorkoutService(history: [
+        WorkoutRecord(
+          title: 'Sample: Easy cardio',
+          completedAt: DateTime.utc(2027, 1, 9, 12),
+          durationMin: 20,
+        ),
+      ]),
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.text('${lri}9 January 2027$pdi, 20 min'), findsOneWidget);
+  });
+
+  final Map<String, dynamic> myData = {
+    'profile': {'full_name': 'Member A', 'created_at': '2026-01-01T08:00:00Z'},
+    'memberships': [
+      {
+        'plan': 'Monthly',
+        'status': 'active',
+        'period_start': '2026-01-01T08:00:00Z',
+        'period_end': '2026-02-01T08:00:00Z',
+      },
+    ],
+    'visits': [
+      {
+        'gym': 'Marina Test',
+        'emirate': 'Dubai',
+        'checked_in_at': '2026-01-05T08:00:00Z',
+        'method': 'short_code',
+      },
+    ],
+    'workouts': [
+      {'title': 'Squats', 'completed_at': '2026-01-06T08:00:00Z', 'duration_min': 30},
+    ],
+  };
+
+  Future<void> pumpMyData(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(rtl(MyDataScreen(authService: FakeAuthService(data: myData))));
+    await tester.pumpAndSettle();
+  }
+
+  // Times depend on the device's time zone, so only the shape is checked.
+  Finder isolatedThen(String rest) => find.byWidgetPredicate((widget) {
+        if (widget is! Text) return false;
+        final text = widget.data ?? '';
+        return text.startsWith(lri) &&
+            text.endsWith('$pdi, $rest') &&
+            RegExp('^$lri[^$lri$pdi]+$pdi, ').hasMatch(text);
+      });
+
+  testWidgets('My data keeps dates that start a line left-to-right', (tester) async {
+    await pumpMyData(tester);
+
+    expect(
+      find.text('${lri}1 January 2026$pdi to ${lri}1 February 2026$pdi, active'),
+      findsOneWidget,
+    );
+    expect(isolatedThen('Short code'), findsOneWidget);
+    expect(isolatedThen('30 minutes'), findsOneWidget);
+  });
+
+  testWidgets('My data copies text without direction marks', (tester) async {
+    String? clipboard;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map<dynamic, dynamic>)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await pumpMyData(tester);
+
+    await tester.ensureVisible(find.text('Copy all'));
+    await tester.tap(find.text('Copy all'));
+    await tester.pump();
+
+    expect(clipboard, isNotNull);
+    expect(clipboard!.contains(lri) || clipboard!.contains(pdi), isFalse);
   });
 }

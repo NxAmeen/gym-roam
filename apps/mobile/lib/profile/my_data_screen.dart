@@ -96,17 +96,21 @@ class _MyDataScreenState extends State<MyDataScreen> {
           return (
             [row['plan'] ?? 'Membership', if (price != null) 'AED ${price.toStringAsFixed(2)}']
                 .join(', '),
-            '${_date(row['period_start'])} to ${_date(row['period_end'])}, ${row['status']}',
+            '${_isolated(_date(row['period_start']))} to '
+                '${_isolated(_date(row['period_end']))}, ${row['status']}',
           );
         }),
         ..._section(context, 'Visits', data['visits'], (row) {
           final method = row['method'] == 'qr' ? 'QR code' : 'Short code';
-          return ('${row['gym']}, ${row['emirate']}', '${_dateTime(row['checked_in_at'])}, $method');
+          return (
+            '${row['gym']}, ${row['emirate']}',
+            '${_isolated(_dateTime(row['checked_in_at']))}, $method',
+          );
         }),
         ..._section(context, 'Workouts', data['workouts'], (row) {
           return (
             '${row['title']}',
-            '${_dateTime(row['completed_at'])}, ${row['duration_min']} minutes',
+            '${_isolated(_dateTime(row['completed_at']))}, ${row['duration_min']} minutes',
           );
         }),
       ],
@@ -132,6 +136,9 @@ class _MyDataScreenState extends State<MyDataScreen> {
         ListTile(contentPadding: EdgeInsets.zero, title: Text(main), subtitle: Text(detail)),
     ];
   }
+
+  // A date that starts a line stays left-to-right in an Arabic layout.
+  String? _isolated(String? text) => text == null ? null : isolateLtr(text);
 
   String? _date(Object? value) {
     final moment = DateTime.tryParse((value as String?) ?? '');

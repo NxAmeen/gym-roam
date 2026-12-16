@@ -88,7 +88,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ListTile(
                   title: Text(record.title),
                   subtitle: Text(
-                    '${formatDate(record.completedAt)}, '
+                    '${isolateLtr(formatDate(record.completedAt))}, '
                     '${record.durationMin} min',
                   ),
                 ),
