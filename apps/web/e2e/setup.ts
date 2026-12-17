@@ -10,11 +10,14 @@ export const accounts = {
   onboardingAdmin: 'e2e-admin-onboarding@example.test',
   settlementAdmin: 'e2e-admin-settlement@example.test',
   owner: 'e2e-owner@example.test',
+  settleOwner: 'e2e-owner-settle@example.test',
   member: 'e2e-member@example.test',
 };
 
 // The gym the settlement test pays: one 300 AED period last month, 3 visits.
+// Its owner then checks the statement.
 export const settleGym = 'E2E Settle Gym';
+export const settleBranch = 'E2E Settle Branch';
 
 function lastMonth(): { year: number; month: number } {
   const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' })
@@ -22,6 +25,12 @@ function lastMonth(): { year: number; month: number } {
     .split('-')
     .map(Number);
   return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+}
+
+/** A day of last month (UAE time), as YYYY-MM-DD. */
+export function lastMonthDay(d: number): string {
+  const { year, month } = lastMonth();
+  return `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
 export default async function setup() {
@@ -43,9 +52,7 @@ export default async function setup() {
     if (error) throw new Error(`Could not create ${email}: ${error.message}`);
   }
 
-  const { year, month } = lastMonth();
-  const day = (d: number) =>
-    `'${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} 10:00+04'`;
+  const day = (d: number) => `'${lastMonthDay(d)} 10:00+04'`;
 
   localExec(`
 do $$
@@ -64,8 +71,10 @@ begin
   insert into public.partners (legal_name, status) values ('${settleGym}', 'active')
   returning id into partner;
   insert into public.gym_locations (partner_id, name, emirate, address, status)
-  values (partner, 'E2E Settle Branch', 'Dubai', '1 Test Street', 'approved')
+  values (partner, '${settleBranch}', 'Dubai', '1 Test Street', 'approved')
   returning id into branch;
+  insert into public.partner_owners (user_id, partner_id)
+  select id, partner from auth.users where email = '${accounts.settleOwner}';
 
   insert into public.subscriptions (member_id, plan_id, amount_aed, status, period_start, period_end)
   values (member, plan, 300, 'lapsed', ${day(1)}, ${day(25)});

@@ -2,8 +2,15 @@ import { expect, type Page } from '@playwright/test';
 
 import { totp } from './totp';
 
-/** Signs in and completes a real two-step setup, as a new administrator would. */
-export async function signInWithNewAuthenticator(page: Page, email: string) {
+/**
+ * Signs in and completes a real two-step setup, as a new administrator or gym
+ * owner would, then waits for that role's first screen.
+ */
+export async function signInWithNewAuthenticator(
+  page: Page,
+  email: string,
+  role: 'admin' | 'owner' = 'admin',
+) {
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
@@ -15,5 +22,9 @@ export async function signInWithNewAuthenticator(page: Page, email: string) {
   await page.getByLabel('6-digit code').fill(totp(key));
   await page.getByRole('button', { name: 'Confirm code' }).click();
 
-  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+  const home =
+    role === 'admin'
+      ? page.getByRole('navigation', { name: 'Sections' })
+      : page.getByRole('heading', { name: 'Your gym visits' });
+  await expect(home).toBeVisible();
 }
