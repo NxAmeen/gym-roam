@@ -95,7 +95,32 @@ class FakeAuthService implements AuthService {
     this.deletionError,
     this.data,
     this.dataError,
+    this.pendingEmailValue,
+    this.pendingEmailError,
+    this.changeEmailError,
   });
+
+  String? pendingEmailValue;
+  final Object? pendingEmailError;
+  final Object? changeEmailError;
+  int changeEmailCalls = 0;
+  String? lastNewEmail;
+  String? lastCurrentPassword;
+
+  @override
+  Future<String?> pendingEmail() async {
+    if (pendingEmailError != null) throw pendingEmailError!;
+    return pendingEmailValue;
+  }
+
+  @override
+  Future<void> changeEmail({required String newEmail, required String currentPassword}) async {
+    changeEmailCalls++;
+    lastNewEmail = newEmail;
+    lastCurrentPassword = currentPassword;
+    if (changeEmailError != null) throw changeEmailError!;
+    pendingEmailValue = newEmail;
+  }
 
   Map<String, dynamic>? data;
   Object? dataError;
