@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_mobile/auth/forgot_password_screen.dart';
 import 'package:gym_mobile/auth/sign_in_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,5 +63,16 @@ void main() {
     expect(find.text('Sign-in failed. Check your email and password.'), findsOneWidget);
     // The raw error must not leak to the screen.
     expect(find.textContaining('invalid login'), findsNothing);
+  });
+
+  testWidgets('Forgot password? opens the reset with the typed email', (tester) async {
+    await pumpScreen(tester, FakeAuthService());
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), ' member@example.test ');
+    await tester.tap(find.widgetWithText(TextButton, 'Forgot password?'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+    expect(find.text('member@example.test'), findsOneWidget);
   });
 }

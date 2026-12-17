@@ -1,5 +1,27 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Why a password reset step was refused, so the screen can say what to fix.
+enum PasswordResetProblem { badCode, weakPassword, samePassword, tooManyRequests, failed }
+
+class PasswordResetException implements Exception {
+  const PasswordResetException(this.problem);
+
+  final PasswordResetProblem problem;
+}
+
+PasswordResetException _resetProblem(Object error) {
+  if (error is! AuthException) return const PasswordResetException(PasswordResetProblem.failed);
+  return PasswordResetException(switch (error.code) {
+    'otp_expired' => PasswordResetProblem.badCode,
+    'weak_password' => PasswordResetProblem.weakPassword,
+    'same_password' => PasswordResetProblem.samePassword,
+    'over_email_send_rate_limit' ||
+    'over_request_rate_limit' =>
+      PasswordResetProblem.tooManyRequests,
+    _ => PasswordResetProblem.failed,
+  });
+}
+
 /// Why an email change was refused, so the screen can say what to fix.
 enum ChangeEmailProblem { wrongPassword, emailTaken, invalidEmail, failed }
 
@@ -48,6 +70,19 @@ abstract class AuthService {
   /// changes only once that link is clicked; the database then updates the
   /// member's row. Throws [ChangeEmailException].
   Future<void> changeEmail({required String newEmail, required String currentPassword});
+
+  /// Emails a 6-digit code for a forgotten password. Says nothing about
+  /// whether an account uses [email]. Throws [PasswordResetException].
+  Future<void> sendPasswordResetCode({required String email});
+
+  /// Checks the code. If it is right, the member is signed in, so the screen
+  /// must stay open until [setNewPassword] succeeds.
+  /// Throws [PasswordResetException].
+  Future<void> verifyPasswordResetCode({required String email, required String code});
+
+  /// Saves a new password for the signed-in member and signs out every other
+  /// device. Throws [PasswordResetException].
+  Future<void> setNewPassword({required String password});
 }
 
 class SupabaseAuthService implements AuthService {
@@ -153,5 +188,37 @@ class SupabaseAuthService implements AuthService {
     } catch (_) {
       throw const ChangeEmailException(ChangeEmailProblem.failed);
     }
+  }
+
+  @override
+  Future<void> sendPasswordResetCode({required String email}) async {
+    try {
+      await _client.auth.resetPasswordForEmail(email);
+    } catch (error) {
+      throw _resetProblem(error);
+    }
+  }
+
+  @override
+  Future<void> verifyPasswordResetCode({required String email, required String code}) async {
+    try {
+      await _client.auth.verifyOTP(email: email, token: code, type: OtpType.recovery);
+    } catch (error) {
+      throw _resetProblem(error);
+    }
+  }
+
+  @override
+  Future<void> setNewPassword({required String password}) async {
+    try {
+      await _client.auth.updateUser(UserAttributes(password: password));
+    } catch (error) {
+      throw _resetProblem(error);
+    }
+    // The password is saved either way. If signing out other devices fails,
+    // their sign-in still ends when it next expires.
+    try {
+      await _client.auth.signOut(scope: SignOutScope.others);
+    } catch (_) {}
   }
 }

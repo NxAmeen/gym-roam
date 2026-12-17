@@ -98,7 +98,43 @@ class FakeAuthService implements AuthService {
     this.pendingEmailValue,
     this.pendingEmailError,
     this.changeEmailError,
-  });
+    this.sendResetCodeError,
+    this.resetCodeError,
+    List<Object>? newPasswordErrors,
+  }) : newPasswordErrors = newPasswordErrors ?? [];
+
+  final Object? sendResetCodeError;
+  final Object? resetCodeError;
+
+  /// Thrown one per call, in order, before saving succeeds.
+  final List<Object> newPasswordErrors;
+  int resetCodeRequests = 0;
+  int resetCodeChecks = 0;
+  int newPasswordCalls = 0;
+  String? lastResetEmail;
+  String? lastResetCode;
+  String? lastNewPassword;
+
+  @override
+  Future<void> sendPasswordResetCode({required String email}) async {
+    resetCodeRequests++;
+    lastResetEmail = email;
+    if (sendResetCodeError != null) throw sendResetCodeError!;
+  }
+
+  @override
+  Future<void> verifyPasswordResetCode({required String email, required String code}) async {
+    resetCodeChecks++;
+    lastResetCode = code;
+    if (resetCodeError != null) throw resetCodeError!;
+  }
+
+  @override
+  Future<void> setNewPassword({required String password}) async {
+    newPasswordCalls++;
+    lastNewPassword = password;
+    if (newPasswordErrors.isNotEmpty) throw newPasswordErrors.removeAt(0);
+  }
 
   String? pendingEmailValue;
   final Object? pendingEmailError;

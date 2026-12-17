@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'auth_service.dart';
+import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -109,6 +110,19 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                         ),
                 child: const Text('Create account'),
+              ),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ForgotPasswordScreen(
+                              authService: widget.authService,
+                              initialEmail: _emailController.text,
+                            ),
+                          ),
+                        ),
+                child: const Text('Forgot password?'),
               ),
             ],
           ),

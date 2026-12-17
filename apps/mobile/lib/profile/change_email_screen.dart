@@ -92,6 +92,8 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
         const SizedBox(height: 16),
         TextFormField(
           controller: _emailController,
+          // Emails and passwords are typed left-to-right, also in Arabic.
+          textDirection: TextDirection.ltr,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           autofillHints: const [AutofillHints.email],
@@ -100,6 +102,7 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
         const SizedBox(height: 16),
         TextFormField(
           controller: _passwordController,
+          textDirection: TextDirection.ltr,
           obscureText: true,
           autofillHints: const [AutofillHints.password],
           decoration: const InputDecoration(labelText: 'Current password'),
