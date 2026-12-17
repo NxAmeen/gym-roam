@@ -1,5 +1,14 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Why an email change was refused, so the screen can say what to fix.
+enum ChangeEmailProblem { wrongPassword, emailTaken, invalidEmail, failed }
+
+class ChangeEmailException implements Exception {
+  const ChangeEmailException(this.problem);
+
+  final ChangeEmailProblem problem;
+}
+
 /// What the screens need from the backend. Screens depend on this interface,
 /// so tests can replace it with a fake and never touch the network.
 abstract class AuthService {
@@ -31,6 +40,14 @@ abstract class AuthService {
 
   /// Saves the signed-in member's own name and Emirate. Null clears a field.
   Future<void> updateOwnProfile({required String? fullName, required String? emirate});
+
+  /// A new email the member asked for and has not confirmed yet, or null.
+  Future<String?> pendingEmail();
+
+  /// Checks the current password, then sends a link to [newEmail]. The email
+  /// changes only once that link is clicked; the database then updates the
+  /// member's row. Throws [ChangeEmailException].
+  Future<void> changeEmail({required String newEmail, required String currentPassword});
 }
 
 class SupabaseAuthService implements AuthService {
@@ -100,5 +117,41 @@ class SupabaseAuthService implements AuthService {
         .eq('id', user.id)
         .select('id')
         .single();
+  }
+
+  @override
+  Future<String?> pendingEmail() async {
+    // Asks the server, because the copy saved on the phone can be out of date.
+    final response = await _client.auth.getUser();
+    return response.user?.newEmail;
+  }
+
+  @override
+  Future<void> changeEmail({required String newEmail, required String currentPassword}) async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) throw const ChangeEmailException(ChangeEmailProblem.failed);
+    // Supabase does not ask for the password itself, so the app checks it first.
+    try {
+      await _client.auth.signInWithPassword(email: email, password: currentPassword);
+    } on AuthException catch (error) {
+      throw ChangeEmailException(
+        error.code == 'invalid_credentials'
+            ? ChangeEmailProblem.wrongPassword
+            : ChangeEmailProblem.failed,
+      );
+    } catch (_) {
+      throw const ChangeEmailException(ChangeEmailProblem.failed);
+    }
+    try {
+      await _client.auth.updateUser(UserAttributes(email: newEmail));
+    } on AuthException catch (error) {
+      throw ChangeEmailException(switch (error.code) {
+        'email_exists' => ChangeEmailProblem.emailTaken,
+        'email_address_invalid' || 'validation_failed' => ChangeEmailProblem.invalidEmail,
+        _ => ChangeEmailProblem.failed,
+      });
+    } catch (_) {
+      throw const ChangeEmailException(ChangeEmailProblem.failed);
+    }
   }
 }

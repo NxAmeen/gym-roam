@@ -256,7 +256,10 @@
       "enabled": true,
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
-      "double_confirm_changes": true,
+      // Off: members change email with their password and a link to the new
+      // address only, so a lost old inbox does not lock them out. Set the same
+      // in the hosted project (Auth, Email, "Secure email change" off).
+      "double_confirm_changes": false,
       // If enabled, users need to confirm their email address before signing in.
       "enable_confirmations": false,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.

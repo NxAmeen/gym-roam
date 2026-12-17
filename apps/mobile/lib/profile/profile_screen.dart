@@ -4,9 +4,11 @@ import '../auth/auth_service.dart';
 import '../emirates.dart';
 import '../membership/membership_service.dart';
 import '../theme.dart';
+import 'change_email_screen.dart';
 import 'my_data_screen.dart';
 
-/// Lets a member edit their own name and Emirate. Both are optional.
+/// Lets a member edit their own name and Emirate (both optional), and change
+/// their email on its own screen.
 /// Pops with true after a successful save.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -29,6 +31,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loadFailed = false;
   bool _saving = false;
   bool _deletionPending = false;
+  String? _email;
+  String? _pendingEmail;
   String? _saveError;
 
   @override
@@ -48,7 +52,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final profile = await widget.authService.loadOwnProfile();
       if (!mounted) return;
       final emirate = profile?['emirate_of_residence'] as String?;
+      final pending = await _loadPendingEmail();
+      if (!mounted) return;
       setState(() {
+        _email = profile?['email'] as String?;
+        _pendingEmail = pending;
         _nameController.text = (profile?['full_name'] as String?) ?? '';
         _emirate = emirates.contains(emirate) ? emirate : null;
         _deletionPending = profile?['deletion_requested_at'] != null;
@@ -62,6 +70,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _loadFailed = true;
       });
     }
+  }
+
+  /// A waiting email is a hint only, so failing to check it is not an error.
+  Future<String?> _loadPendingEmail() async {
+    try {
+      return await widget.authService.pendingEmail();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _changeEmail() async {
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ChangeEmailScreen(
+          authService: widget.authService,
+          currentEmail: _email,
+        ),
+      ),
+    );
+    if (sent != true) return;
+    final pending = await _loadPendingEmail();
+    if (mounted) setState(() => _pendingEmail = pending);
   }
 
   Future<void> _save() async {
@@ -194,6 +225,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         FilledButton(
           onPressed: _saving ? null : _save,
           child: const Text('Save'),
+        ),
+        const SizedBox(height: 32),
+        Text('Email', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Text(_email ?? 'None'),
+        if (_pendingEmail != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Waiting for you to confirm $_pendingEmail. Check that inbox for the link.',
+          ),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: _saving ? null : _changeEmail,
+          child: const Text('Change email'),
         ),
         const SizedBox(height: 32),
         OutlinedButton(
