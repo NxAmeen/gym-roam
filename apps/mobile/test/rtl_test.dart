@@ -2,6 +2,7 @@
 // English, so only placement and direction are checked here.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_mobile/auth/forgot_password_screen.dart';
 import 'package:gym_mobile/auth/sign_in_screen.dart';
 import 'package:gym_mobile/checkin/checkin_service.dart';
 import 'package:gym_mobile/checkin/member_code_screen.dart';
@@ -9,6 +10,7 @@ import 'package:gym_mobile/checkin/staff_checkin_screen.dart';
 import 'package:gym_mobile/home/home_screen.dart';
 import 'package:gym_mobile/home/home_tab.dart';
 import 'package:gym_mobile/membership/membership_service.dart';
+import 'package:gym_mobile/profile/change_email_screen.dart';
 import 'package:gym_mobile/profile/my_data_screen.dart';
 import 'package:gym_mobile/workouts/history_screen.dart';
 import 'package:gym_mobile/workouts/workout_service.dart';
@@ -274,5 +276,28 @@ void main() {
 
     expect(clipboard, isNotNull);
     expect(clipboard!.contains(lri) || clipboard!.contains(pdi), isFalse);
+  });
+
+  testWidgets('password reset fields stay left-to-right', (tester) async {
+    await tester.pumpWidget(rtl(ForgotPasswordScreen(authService: FakeAuthService())));
+    expect(fieldDirection(tester, TextFormField, 'Email'), TextDirection.ltr);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'member@example.test');
+    await tester.tap(find.widgetWithText(FilledButton, 'Send code'));
+    await tester.pumpAndSettle();
+
+    for (final label in ['Code', 'New password', 'New password again']) {
+      expect(fieldDirection(tester, TextFormField, label), TextDirection.ltr, reason: label);
+    }
+  });
+
+  testWidgets('change email fields stay left-to-right', (tester) async {
+    await tester.pumpWidget(rtl(ChangeEmailScreen(
+      authService: FakeAuthService(),
+      currentEmail: 'old@example.test',
+    )));
+
+    expect(fieldDirection(tester, TextFormField, 'New email'), TextDirection.ltr);
+    expect(fieldDirection(tester, TextFormField, 'Current password'), TextDirection.ltr);
   });
 }
