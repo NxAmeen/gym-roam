@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { createClient } from '@supabase/supabase-js';
 
-import { localSql, localStack } from './local';
+import { localExec, localSql, localStack } from './local';
 
 // Made-up accounts. One administrator per test file, so their one-time codes
 // never clash. Passwords are new each run, kept in memory, never printed.
@@ -47,7 +47,7 @@ export default async function setup() {
   const day = (d: number) =>
     `'${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} 10:00+04'`;
 
-  localSql(`
+  localExec(`
 do $$
 declare
   member uuid := (select id from auth.users where email = '${accounts.member}');
