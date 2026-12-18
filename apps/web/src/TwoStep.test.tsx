@@ -62,6 +62,8 @@ function fakeApi(step: SecondStep, overrides: Partial<AdminApi> = {}): AdminApi 
     addProgram: vi.fn(async () => {}),
     updateProgram: vi.fn(async () => {}),
     setProgramStatus: vi.fn(async () => {}),
+    listRecordReports: vi.fn(async () => []),
+    resolveRecordReport: vi.fn(async () => {}),
     ...overrides,
   };
 }

@@ -158,6 +158,47 @@ class FakeAuthService implements AuthService {
     pendingEmailValue = newEmail;
   }
 
+  /// The member's reports, newest first, as my_reports returns them.
+  List<Map<String, dynamic>> reports = [];
+  Object? reportsError;
+  Object? reportError;
+  int reportCalls = 0;
+  String? lastReportKind;
+  String? lastReportRecord;
+  String? lastReportNote;
+
+  @override
+  Future<List<Map<String, dynamic>>> myReports() async {
+    if (reportsError != null) throw reportsError!;
+    return reports;
+  }
+
+  @override
+  Future<void> reportRecord({
+    required String kind,
+    required String recordId,
+    required String note,
+  }) async {
+    reportCalls++;
+    lastReportKind = kind;
+    lastReportRecord = recordId;
+    lastReportNote = note;
+    if (reportError != null) throw reportError!;
+    reports = [
+      {
+        'id': 'r$reportCalls',
+        'kind': kind,
+        'record_id': recordId,
+        'note': note,
+        'status': 'open',
+        'reply': null,
+        'created_at': '2026-12-18T08:00:00Z',
+        'resolved_at': null,
+      },
+      ...reports,
+    ];
+  }
+
   Map<String, dynamic>? data;
   Object? dataError;
 

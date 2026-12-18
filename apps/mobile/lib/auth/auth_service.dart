@@ -31,6 +31,15 @@ class ChangeEmailException implements Exception {
   final ChangeEmailProblem problem;
 }
 
+/// Why a report about a visit or membership was refused.
+enum ReportProblem { alreadyReported, tooManyOpen, failed }
+
+class ReportException implements Exception {
+  const ReportException(this.problem);
+
+  final ReportProblem problem;
+}
+
 /// What the screens need from the backend. Screens depend on this interface,
 /// so tests can replace it with a fake and never touch the network.
 abstract class AuthService {
@@ -55,6 +64,14 @@ abstract class AuthService {
 
   /// Everything held about the signed-in member, as the database returns it.
   Future<Map<String, dynamic>> myData();
+
+  /// The member's reports about their visits and memberships, newest first,
+  /// with any answer from an administrator.
+  Future<List<Map<String, dynamic>>> myReports();
+
+  /// Reports that a visit or membership ([kind] 'visit' or 'membership') is
+  /// wrong. Throws [ReportException].
+  Future<void> reportRecord({required String kind, required String recordId, required String note});
 
   /// The signed-in member's own profile row, or null if none exists yet.
   /// Row-level security limits the query to that member's row.
@@ -129,6 +146,35 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<Map<String, dynamic>> myData() => _client.rpc<Map<String, dynamic>>('my_data');
+
+  @override
+  Future<List<Map<String, dynamic>>> myReports() async {
+    final rows = await _client.rpc<List<dynamic>>('my_reports');
+    return rows.cast<Map<String, dynamic>>();
+  }
+
+  @override
+  Future<void> reportRecord({
+    required String kind,
+    required String recordId,
+    required String note,
+  }) async {
+    try {
+      await _client.rpc<dynamic>('report_record', params: {
+        'p_kind': kind,
+        'p_record': recordId,
+        'p_note': note,
+      });
+    } on PostgrestException catch (error) {
+      throw ReportException(switch (error.message) {
+        'already_reported' => ReportProblem.alreadyReported,
+        'too_many_open' => ReportProblem.tooManyOpen,
+        _ => ReportProblem.failed,
+      });
+    } catch (_) {
+      throw const ReportException(ReportProblem.failed);
+    }
+  }
 
   @override
   Future<Map<String, dynamic>?> loadOwnProfile() async {
