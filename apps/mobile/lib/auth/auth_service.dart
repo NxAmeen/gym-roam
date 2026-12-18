@@ -45,9 +45,10 @@ class ReportException implements Exception {
 abstract class AuthService {
   Future<void> signIn({required String email, required String password});
 
-  /// Creates an account and signs in. The database saves the name, Emirate and
-  /// consent version into the member's own row.
-  Future<void> signUp({
+  /// Creates an account. The database saves the name, Emirate and consent
+  /// version into the member's own row. Returns true when the member is now
+  /// signed in, and false when the server wants an email confirmation first.
+  Future<bool> signUp({
     required String email,
     required String password,
     required String? fullName,
@@ -113,14 +114,14 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signUp({
+  Future<bool> signUp({
     required String email,
     required String password,
     required String? fullName,
     required String? emirate,
     required String consentVersion,
   }) async {
-    await _client.auth.signUp(
+    final response = await _client.auth.signUp(
       email: email,
       password: password,
       data: {
@@ -129,6 +130,8 @@ class SupabaseAuthService implements AuthService {
         'consent_version': consentVersion,
       },
     );
+    // No session: the project asks for an email confirmation first.
+    return response.session != null;
   }
 
   @override

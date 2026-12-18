@@ -29,6 +29,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool _busy = false;
   String? _error;
 
+  /// The account exists but nobody is signed in: the server wants the email
+  /// confirmed first.
+  bool _needsConfirmation = false;
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -45,14 +49,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
     final name = _nameController.text.trim();
     try {
-      await widget.authService.signUp(
+      final signedIn = await widget.authService.signUp(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         fullName: name.isEmpty ? null : name,
         emirate: _emirate,
         consentVersion: consentVersion,
       );
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      if (signedIn) {
+        Navigator.of(context).pop();
+      } else {
+        setState(() {
+          _busy = false;
+          _needsConfirmation = true;
+        });
+      }
     } catch (_) {
       // Keep the message generic. Do not show the server's error.
       if (mounted) {
@@ -68,6 +80,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final errorColor = Theme.of(context).colorScheme.error;
+    if (_needsConfirmation) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Create account')),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Check your email to confirm your account, then sign in.',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Back to sign in'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Create account')),
       body: SingleChildScrollView(

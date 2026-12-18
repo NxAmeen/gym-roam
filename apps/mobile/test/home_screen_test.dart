@@ -47,4 +47,21 @@ void main() {
 
     expect(service.signOutCalls, 1);
   });
+
+  testWidgets('signing out with no connection does not raise an error', (tester) async {
+    final service = FakeAuthService(
+      profile: {'full_name': 'Member A'},
+      signOutError: Exception('no connection'),
+    );
+    await pumpScreen(tester, service);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(service.signOutCalls, 1);
+    // An unhandled error from the tap would be reported here.
+    expect(tester.takeException(), isNull);
+  });
 }

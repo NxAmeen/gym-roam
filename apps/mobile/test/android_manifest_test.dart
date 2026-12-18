@@ -13,4 +13,18 @@ void main() {
       contains('<uses-permission android:name="android.permission.INTERNET"'),
     );
   });
+
+  test('the app is named Gym Roam on the phone', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+    expect(manifest, contains('android:label="Gym Roam"'));
+  });
+
+  // The sign-in session and saved check-in codes live in the app's own storage.
+  // Android's automatic backup would copy them off the phone.
+  test('the app turns Android backup off', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+    expect(manifest, contains('android:allowBackup="false"'));
+  });
 }

@@ -32,6 +32,14 @@ class ProfileTab extends StatelessWidget {
     if (saved == true && context.mounted) onProfileChanged();
   }
 
+  /// The phone is signed out first. With no connection the server cannot be
+  /// told, which is not worth an error: the session ends there when it expires.
+  Future<void> _signOut() async {
+    try {
+      await authService.signOut();
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -59,7 +67,7 @@ class ProfileTab extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Sign out'),
-            onTap: authService.signOut,
+            onTap: _signOut,
           ),
         ],
       ),
