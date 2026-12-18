@@ -127,6 +127,8 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     } on NoActiveSubscription {
       _fail("You don't have an active subscription.");
+    } on VisitLimitReached {
+      _fail("You've used all your visits for this period.");
     } catch (_) {
       _fail('Could not get a code. Try again.');
     }

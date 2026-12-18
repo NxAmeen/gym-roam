@@ -42,6 +42,41 @@ void main() {
     expect(find.text('Monthly, unlimited (sample price)'), findsOneWidget);
     expect(find.text('AED 299 per month'), findsOneWidget);
     expect(find.text('Payments are not open yet.'), findsNothing);
+    // Unlimited: no allowance line.
+    expect(find.textContaining('visits left'), findsNothing);
+  });
+
+  testWidgets('a limited plan shows the visits left this period', (tester) async {
+    await openMembership(
+      tester,
+      FakeMembershipService(
+        membership: Membership(
+          isMember: true,
+          validUntil: DateTime.utc(2027, 1, 9, 12),
+          planName: 'Eight visits',
+          visitLimit: 8,
+          visitsUsed: 3,
+        ),
+      ),
+    );
+
+    expect(find.text('5 of 8 visits left this period'), findsOneWidget);
+  });
+
+  testWidgets('a used-up allowance shows none left', (tester) async {
+    await openMembership(
+      tester,
+      FakeMembershipService(
+        membership: Membership(
+          isMember: true,
+          validUntil: DateTime.utc(2027, 1, 9, 12),
+          visitLimit: 8,
+          visitsUsed: 8,
+        ),
+      ),
+    );
+
+    expect(find.text('0 of 8 visits left this period'), findsOneWidget);
   });
 
   testWidgets('someone without a membership sees the plan on offer', (tester) async {

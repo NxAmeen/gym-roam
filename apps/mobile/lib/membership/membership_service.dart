@@ -37,6 +37,8 @@ class Membership {
     this.price,
     this.currency,
     this.billing,
+    this.visitLimit,
+    this.visitsUsed,
   });
 
   final bool isMember;
@@ -44,6 +46,12 @@ class Membership {
   final String? planName;
   final num? price;
   final String? currency;
+
+  /// Visits the plan allows each membership period. Null: unlimited.
+  final int? visitLimit;
+
+  /// Visits admitted in the current period. Null for someone not a member.
+  final int? visitsUsed;
 
   /// Null when the member has never started paying.
   final Billing? billing;
@@ -95,6 +103,8 @@ class SupabaseMembershipService implements MembershipService {
       planName: planName,
       price: plan?['price'] as num?,
       currency: plan?['currency'] as String?,
+      visitLimit: isMember ? row['visit_limit'] as int? : null,
+      visitsUsed: isMember ? row['visits_used'] as int? : null,
       billing: billingRows.isEmpty
           ? null
           : _billing(billingRows.single as Map<String, dynamic>),
