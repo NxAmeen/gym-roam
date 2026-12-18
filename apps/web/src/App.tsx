@@ -140,6 +140,8 @@ function AdminMenu({
 
   useEffect(() => {
     // Only hints for the menu. If one fails, that count is left off.
+    // Read again each time a section is opened, so an answer given on one
+    // page shows in the count by the time the next page is open.
     Promise.resolve()
       .then(() => api.listFlaggedVisits())
       .then((visits) => setFlagged(visits.length))
@@ -152,7 +154,7 @@ function AdminMenu({
       .then(() => api.listRecordReports())
       .then((rows) => setReports(rows.filter((row) => row.status === 'open').length))
       .catch(() => setReports(0));
-  }, [api]);
+  }, [api, section]);
 
   const counts: Partial<Record<Section, { count: number; words: string }>> = {
     'Flagged visits': { count: flagged, words: 'waiting' },
