@@ -32,6 +32,8 @@ export interface StatusUpdate {
 export interface MemberState {
   /** The member has asked to delete their account. */
   closing: boolean;
+  /** The member has not agreed to the current consent wording. */
+  consentNeeded: boolean;
   billingStatus: BillingStatus | null;
   subscriptionId: string | null;
 }
@@ -236,6 +238,8 @@ export function makeCheckoutHandler(deps: {
 
     const state = await deps.store.memberState(member);
     if (state.closing) return json(403, { error: 'account_closing' });
+    // Joining waits until the member agrees to the current wording in the app.
+    if (state.consentNeeded) return json(403, { error: 'consent_required' });
     if (state.billingStatus === 'active' || state.billingStatus === 'past_due') {
       return json(409, { error: 'already_paying' });
     }

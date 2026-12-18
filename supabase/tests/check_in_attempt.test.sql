@@ -35,6 +35,11 @@ select ok(
   not has_function_privilege('anon', 'public.redeem_access_token(text, uuid, text, uuid)', 'execute'),
   'anon cannot check members in');
 
+-- Members made directly here did not go through sign-up, so they agree to
+-- the current consent wording, as every real member has.
+update public.members set consent_version = 'draft-1', consented_at = now()
+  where consent_version is null and deleted_at is null;
+
 set local role authenticated;
 
 -- 3, 4. An online check-in with an attempt id is admitted and stores the id.

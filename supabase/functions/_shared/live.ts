@@ -116,10 +116,17 @@ export function supabaseStore(client: SupabaseClient): BillingStore {
       const profile = check(
         await client
           .from('members')
-          .select('deletion_requested_at, deleted_at')
+          .select('deletion_requested_at, deleted_at, consent_version')
           .eq('id', member)
           .maybeSingle(),
-      ) as { deletion_requested_at: string | null; deleted_at: string | null } | null;
+      ) as {
+        deletion_requested_at: string | null;
+        deleted_at: string | null;
+        consent_version: string | null;
+      } | null;
+      const current = check(
+        await client.from('consent_versions').select('version').eq('is_current', true).maybeSingle(),
+      ) as { version: string } | null;
       const billing = check(
         await client
           .from('member_billing')
@@ -130,6 +137,7 @@ export function supabaseStore(client: SupabaseClient): BillingStore {
       return {
         // No profile, a deletion request or an erased account all count as closing.
         closing: !profile || profile.deletion_requested_at !== null || profile.deleted_at !== null,
+        consentNeeded: !profile || !current || profile.consent_version !== current.version,
         billingStatus: billing?.status ?? null,
         subscriptionId: billing?.stripe_subscription_id ?? null,
       };

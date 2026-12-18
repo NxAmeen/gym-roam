@@ -48,6 +48,11 @@ insert into public.access_tokens (member_id, token_hash, issued_at, expires_at) 
   ('e9000000-0000-0000-0000-00000000000a', encode(sha256(convert_to('LIMITOF1', 'utf8')), 'hex'),
    now() - interval '1 hour', now() - interval '1 hour' + interval '60 seconds');
 
+-- Members made directly here did not go through sign-up, so they agree to
+-- the current consent wording, as every real member has.
+update public.members set consent_version = 'draft-1', consented_at = now()
+  where consent_version is null and deleted_at is null;
+
 set local role authenticated;
 
 -- 1. Last period's visits do not count.

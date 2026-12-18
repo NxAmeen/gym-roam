@@ -2,12 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../emirates.dart';
 import 'auth_service.dart';
-
-/// The consent wording shown below. Change the version whenever the wording
-/// changes. DRAFT: no lawyer has approved it, so use test accounts only.
-const consentVersion = 'draft-1';
-const consentText =
-    'DRAFT: I agree to my details being used to run my membership.';
+import 'consent.dart';
 
 /// Creates a member account. Name and Emirate are optional.
 /// Closes itself on success, so the home screen underneath shows.

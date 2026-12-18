@@ -31,6 +31,19 @@ class ChangeEmailException implements Exception {
   final ChangeEmailProblem problem;
 }
 
+/// Whether the member has agreed to the consent wording the server calls current.
+class ConsentStatus {
+  const ConsentStatus({
+    required this.currentVersion,
+    required this.myVersion,
+    required this.needsConsent,
+  });
+
+  final String? currentVersion;
+  final String? myVersion;
+  final bool needsConsent;
+}
+
 /// Why a report about a visit or membership was refused.
 enum ReportProblem { alreadyReported, tooManyOpen, failed }
 
@@ -65,6 +78,13 @@ abstract class AuthService {
 
   /// Everything held about the signed-in member, as the database returns it.
   Future<Map<String, dynamic>> myData();
+
+  /// Whether the member must agree to the current consent wording. Without it
+  /// the server refuses check-in codes and workouts.
+  Future<ConsentStatus> consentStatus();
+
+  /// Records agreement to [version], which must be the current one.
+  Future<void> giveConsent(String version);
 
   /// The member's reports about their visits and memberships, newest first,
   /// with any answer from an administrator.
@@ -149,6 +169,22 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<Map<String, dynamic>> myData() => _client.rpc<Map<String, dynamic>>('my_data');
+
+  @override
+  Future<ConsentStatus> consentStatus() async {
+    final rows = await _client.rpc<List<dynamic>>('consent_status');
+    final row = rows.single as Map<String, dynamic>;
+    return ConsentStatus(
+      currentVersion: row['current_version'] as String?,
+      myVersion: row['my_version'] as String?,
+      needsConsent: row['needs_consent'] as bool? ?? true,
+    );
+  }
+
+  @override
+  Future<void> giveConsent(String version) async {
+    await _client.rpc<dynamic>('give_consent', params: {'p_version': version});
+  }
 
   @override
   Future<List<Map<String, dynamic>>> myReports() async {

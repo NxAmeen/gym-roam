@@ -80,6 +80,15 @@ void main() {
       expect(find.text("You don't have an active subscription."), findsOneWidget);
     });
 
+    testWidgets('explains that the current terms must be agreed first', (tester) async {
+      await pumpMember(tester, FakeCheckInService(issueError: ConsentRequired()));
+
+      expect(
+        find.text('Agree to the current terms first. Reopen the app to see them.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('explains that the visits for this period are used', (tester) async {
       await pumpMember(tester, FakeCheckInService(issueError: VisitLimitReached()));
 

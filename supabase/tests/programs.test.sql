@@ -33,6 +33,11 @@ select ok(not has_function_privilege('anon', 'public.my_program()', 'execute'),
 select ok(not has_function_privilege('anon', 'public.admin_add_program(text, text, text, jsonb)', 'execute'),
   'anon cannot add a program');
 
+-- Members made directly here did not go through sign-up, so they agree to
+-- the current consent wording, as every real member has.
+update public.members set consent_version = 'draft-1', consented_at = now()
+  where consent_version is null and deleted_at is null;
+
 set local role authenticated;
 
 -- 5-10. A member cannot build programs or touch the tables directly.
