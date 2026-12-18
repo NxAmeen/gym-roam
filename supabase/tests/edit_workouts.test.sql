@@ -24,6 +24,11 @@ select ok(not has_function_privilege('anon', 'public.admin_update_workout(uuid, 
   'anon cannot edit a workout');
 
 -- The member logs the workout before it is edited.
+-- Members made directly here did not go through sign-up, so they agree to
+-- the current consent wording, as every real member has.
+update public.members set consent_version = 'draft-1', consented_at = now()
+  where consent_version is null and deleted_at is null;
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"e0000000-0000-0000-0000-00000000000a","role":"authenticated","aal":"aal2"}', true);
 select public.log_workout('e1000000-0000-0000-0000-000000000001');

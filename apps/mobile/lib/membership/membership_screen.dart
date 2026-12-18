@@ -83,6 +83,7 @@ class _MembershipScreenState extends State<MembershipScreen> with WidgetsBinding
         refusals: const {
           'already_paying': 'You already have a membership.',
           'account_closing': 'Your account is being deleted. Keep your account to join.',
+          'consent_required': 'Agree to the current terms first. Reopen the app to see them.',
           'not_on_sale': 'Membership is not on sale yet.',
         },
       );

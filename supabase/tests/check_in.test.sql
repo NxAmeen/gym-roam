@@ -27,6 +27,11 @@ insert into public.subscriptions (member_id, status, period_start, period_end) v
   ('d0000000-0000-0000-0000-00000000000e', 'active', now() - interval '60 days', now() - interval '30 days');
 
 -- 1, 2. Signed-out users can call neither function.
+-- Members made directly here did not go through sign-up, so they agree to
+-- the current consent wording, as every real member has.
+update public.members set consent_version = 'draft-1', consented_at = now()
+  where consent_version is null and deleted_at is null;
+
 set local role anon;
 select throws_ok(
   $$select * from public.issue_access_token()$$,

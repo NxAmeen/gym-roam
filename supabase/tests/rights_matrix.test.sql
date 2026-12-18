@@ -91,7 +91,7 @@ select results_eq(
     ('admin_set_partner_status'), ('admin_set_program_status'), ('admin_set_workout_status'),
     ('admin_settlement_partners'), ('admin_settlement_run'), ('admin_update_program'), ('admin_update_workout'),
     ('admin_withdraw_correction'), ('am_i_admin'), ('am_i_owner'), ('cancel_account_deletion'),
-    ('i_have_membership'), ('issue_access_token'), ('log_workout'), ('my_billing'), ('my_data'),
+    ('consent_status'), ('give_consent'), ('i_have_membership'), ('issue_access_token'), ('log_workout'), ('my_billing'), ('my_data'),
     ('my_membership'), ('my_program'), ('my_progress'), ('my_reports'), ('my_workout_history'),
     ('owner_corrections'), ('owner_list_locations'), ('owner_statements'), ('owner_visit_counts'),
     ('owner_visit_times'), ('program_is_ready'), ('redeem_access_token'), ('redeem_offline_code'),

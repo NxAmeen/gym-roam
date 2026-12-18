@@ -53,7 +53,11 @@ No. 45 of 2021). We have not confirmed which of its rules bind us.
 
 **1.4 What consent do we need, and what must the wording say?**
 - *Now:* at sign-up the member agrees to a consent text. We store its version
-  and the time. Members can view and copy their own data in the app.
+  and the time, only if it is the current wording. Without current consent a
+  member gets no check-in code, no workouts and cannot join until they agree
+  in the app; their data copy, reports and deletion never depend on it. When
+  the wording changes, every member is asked again. Members can view and copy
+  their own data in the app.
 - *Answer changes:* the consent wording, and whether separate consents are
   needed (for example for health data in section 2).
 

@@ -37,7 +37,7 @@ class FakeStore implements BillingStore {
   periods: PaidPeriod[] = [];
   statuses: StatusUpdate[] = [];
   customers = new Map<string, string>();
-  state: MemberState = { closing: false, billingStatus: null, subscriptionId: null };
+  state: MemberState = { closing: false, consentNeeded: false, billingStatus: null, subscriptionId: null };
   priceId: string | null = 'price_1';
   fail = false;
 
@@ -392,7 +392,7 @@ Deno.test('checkout: a signed-out caller is refused', async () => {
 
 Deno.test('checkout: a member already paying is refused', async () => {
   const store = new FakeStore();
-  store.state = { closing: false, billingStatus: 'active', subscriptionId: 'sub_1' };
+  store.state = { closing: false, consentNeeded: false, billingStatus: 'active', subscriptionId: 'sub_1' };
   const stripe = new FakeStripe();
   const handle = makeCheckoutHandler({ auth: signedIn, store, stripe, returnUrl });
   const response = await handle(post('create-checkout-session'));
@@ -401,9 +401,21 @@ Deno.test('checkout: a member already paying is refused', async () => {
   assert.deepEqual(stripe.sessions, []);
 });
 
+Deno.test('checkout: a member who has not agreed to the current consent cannot join', async () => {
+  const store = new FakeStore();
+  store.state = { closing: false, consentNeeded: true, billingStatus: null, subscriptionId: null };
+  const stripe = new FakeStripe();
+  const handle = makeCheckoutHandler({ auth: signedIn, store, stripe, returnUrl });
+  const response = await handle(post('create-checkout-session'));
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: 'consent_required' });
+  assert.deepEqual(stripe.sessions, []);
+  assert.deepEqual(stripe.createdCustomers, []);
+});
+
 Deno.test('checkout: an account being deleted cannot join', async () => {
   const store = new FakeStore();
-  store.state = { closing: true, billingStatus: null, subscriptionId: null };
+  store.state = { closing: true, consentNeeded: false, billingStatus: null, subscriptionId: null };
   const handle = makeCheckoutHandler({ auth: signedIn, store, stripe: new FakeStripe(), returnUrl });
   assert.equal((await handle(post('create-checkout-session'))).status, 403);
 });
@@ -489,7 +501,7 @@ Deno.test('cancel: with no subscription there is nothing to stop', async () => {
 
 Deno.test('cancel: the subscription stops at the end of the paid period', async () => {
   const store = new FakeStore();
-  store.state = { closing: true, billingStatus: 'active', subscriptionId: 'sub_1' };
+  store.state = { closing: true, consentNeeded: false, billingStatus: 'active', subscriptionId: 'sub_1' };
   const stripe = new FakeStripe();
   const handle = makeCancelHandler({ auth: signedIn, store, stripe });
   const response = await handle(post('cancel-billing'));

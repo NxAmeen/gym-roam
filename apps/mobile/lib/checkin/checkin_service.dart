@@ -31,6 +31,9 @@ class StaffLocation {
 
 class NoActiveSubscription implements Exception {}
 
+/// The member has not agreed to the current consent wording.
+class ConsentRequired implements Exception {}
+
 /// The plan's visits for this membership period are all used.
 class VisitLimitReached implements Exception {}
 
@@ -144,6 +147,7 @@ class SupabaseCheckInService implements CheckInService {
       return IssuedCode(row['code'] as String, codeLifetime - elapsed.elapsed);
     } on PostgrestException catch (error) {
       if (error.message == 'no_active_subscription') throw NoActiveSubscription();
+      if (error.message == 'consent_required') throw ConsentRequired();
       if (error.message == 'visit_limit_reached') throw VisitLimitReached();
       rethrow;
     }

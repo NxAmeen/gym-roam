@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_service.dart';
+import '../auth/consent_screen.dart';
 import '../checkin/checkin_service.dart';
 import '../gyms/gym_service.dart';
 import '../gyms/gyms_screen.dart';
@@ -34,6 +35,35 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
+  /// Replaced after agreeing, so the home tab loads again with its features.
+  Key _homeKey = UniqueKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _askForConsentIfNeeded();
+  }
+
+  /// Shows the consent screen once, after home appears, if the member has not
+  /// agreed to the current wording. If the check fails (for example, no
+  /// connection), home is not blocked: the server still enforces consent.
+  Future<void> _askForConsentIfNeeded() async {
+    ConsentStatus status;
+    try {
+      status = await widget.authService.consentStatus();
+    } catch (_) {
+      return;
+    }
+    if (!status.needsConsent || !mounted) return;
+    final agreed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ConsentScreen(authService: widget.authService, status: status),
+      ),
+    );
+    if (agreed == true && mounted) setState(() => _homeKey = UniqueKey());
+  }
+
   void _select(int tab) => setState(() => _tab = tab);
 
   // Only the chosen tab is built, so each visit shows fresh figures.
@@ -46,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onProfileChanged: () => _select(0),
     ),
     _ => HomeTab(
+      key: _homeKey,
       authService: widget.authService,
       checkInService: widget.checkInService,
       membershipService: widget.membershipService,

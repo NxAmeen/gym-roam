@@ -160,6 +160,29 @@ class FakeAuthService implements AuthService {
     pendingEmailValue = newEmail;
   }
 
+  /// Agreed to the current wording unless a test says otherwise.
+  ConsentStatus consentStatusValue =
+      const ConsentStatus(currentVersion: 'draft-1', myVersion: 'draft-1', needsConsent: false);
+  Object? consentStatusError;
+  Object? giveConsentError;
+  int giveConsentCalls = 0;
+  String? lastConsentGiven;
+
+  @override
+  Future<ConsentStatus> consentStatus() async {
+    if (consentStatusError != null) throw consentStatusError!;
+    return consentStatusValue;
+  }
+
+  @override
+  Future<void> giveConsent(String version) async {
+    giveConsentCalls++;
+    lastConsentGiven = version;
+    if (giveConsentError != null) throw giveConsentError!;
+    consentStatusValue =
+        ConsentStatus(currentVersion: version, myVersion: version, needsConsent: false);
+  }
+
   /// The member's reports, newest first, as my_reports returns them.
   List<Map<String, dynamic>> reports = [];
   Object? reportsError;
