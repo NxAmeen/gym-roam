@@ -257,6 +257,27 @@ void main() {
     expect(isolatedThen('30 minutes'), findsOneWidget);
   });
 
+  testWidgets('the report screen keeps the record dates left-to-right', (tester) async {
+    final service = FakeAuthService(data: {
+      ...myData,
+      'memberships': [
+        {...(myData['memberships'] as List<dynamic>).first as Map<String, dynamic>, 'id': 'm1'},
+      ],
+    });
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(rtl(MyDataScreen(authService: service)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Report a problem'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('${lri}1 January 2026$pdi to ${lri}1 February 2026$pdi, active'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('My data copies text without direction marks', (tester) async {
     String? clipboard;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

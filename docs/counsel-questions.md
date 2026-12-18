@@ -68,6 +68,15 @@ No. 45 of 2021). We have not confirmed which of its rules bind us.
 - *Answer changes:* whether we must also ask Stripe to delete the customer, and
   what Stripe may keep.
 
+**1.7 Is our correction route enough, and how long may reports be kept?**
+- *Now:* members correct their name, Emirate and email in the app. For a visit
+  or membership they think is wrong, they send a short report; an
+  administrator answers it, and the record itself is not changed (a payout
+  mistake is fixed by a correction in a later month). Reports, answered or
+  not, are kept until the account is erased, then deleted.
+- *Answer changes:* whether members must be able to have visit or membership
+  records changed, how fast we must answer, and how long reports may be kept.
+
 ## 2. Health data
 
 **2.1 How must workout history be handled, and what consent does it need?**

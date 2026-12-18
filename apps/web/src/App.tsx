@@ -12,6 +12,7 @@ import type {
 import { Field } from './Field';
 import { Billing, isStuck } from './Billing';
 import { Flagged } from './Flagged';
+import { RecordReports } from './RecordReports';
 import { Ltr } from './Ltr';
 import { Owner } from './Owner';
 import { Programs } from './Programs';
@@ -93,6 +94,7 @@ export function App({ api }: { api: AdminApi }) {
             {section === 'Workouts' && <Workouts api={api} />}
             {section === 'Programs' && <Programs api={api} />}
             {section === 'Flagged visits' && <Flagged api={api} />}
+            {section === 'Record reports' && <RecordReports api={api} />}
             {section === 'Settlements' && <Settlements api={api} />}
             {section === 'Billing' && <Billing api={api} />}
           </>
@@ -116,6 +118,7 @@ const sections = [
   'Workouts',
   'Programs',
   'Flagged visits',
+  'Record reports',
   'Settlements',
   'Billing',
 ] as const;
@@ -132,6 +135,7 @@ function AdminMenu({
 }) {
   const [flagged, setFlagged] = useState(0);
   const [stuck, setStuck] = useState(0);
+  const [reports, setReports] = useState(0);
   const countId = useId();
 
   useEffect(() => {
@@ -144,10 +148,15 @@ function AdminMenu({
       .then(() => api.listBillingStops())
       .then((stops) => setStuck(stops.filter(isStuck).length))
       .catch(() => setStuck(0));
+    Promise.resolve()
+      .then(() => api.listRecordReports())
+      .then((rows) => setReports(rows.filter((row) => row.status === 'open').length))
+      .catch(() => setReports(0));
   }, [api]);
 
   const counts: Partial<Record<Section, { count: number; words: string }>> = {
     'Flagged visits': { count: flagged, words: 'waiting' },
+    'Record reports': { count: reports, words: 'waiting' },
     Billing: { count: stuck, words: 'stuck' },
   };
 

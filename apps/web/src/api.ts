@@ -131,6 +131,28 @@ export interface FlaggedVisit {
   reason: string;
 }
 
+/**
+ * A member's report that a visit or membership is wrong. The member's own
+ * words are in `note`. Visit fields are set for a visit, plan fields for a
+ * membership.
+ */
+export interface RecordReport {
+  id: string;
+  kind: 'visit' | 'membership';
+  status: 'open' | 'fixed' | 'not_a_mistake';
+  note: string;
+  reply: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  memberEmail: string | null;
+  gymName: string | null;
+  emirate: string | null;
+  checkedInAt: string | null;
+  planName: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+}
+
 /** A Stripe renewal to cancel because the member erased their account. No member details. */
 export interface BillingStop {
   subscriptionId: string;
@@ -258,6 +280,14 @@ export interface AdminApi {
   addStaff(locationId: string, email: string): Promise<void>;
   removeStaff(locationId: string, userId: string): Promise<void>;
   listFlaggedVisits(): Promise<FlaggedVisit[]>;
+  /** Open reports first, then the latest answered ones. */
+  listRecordReports(): Promise<RecordReport[]>;
+  /** The visit or membership itself is never changed. */
+  resolveRecordReport(
+    id: string,
+    outcome: 'fixed' | 'not_a_mistake',
+    reply: string,
+  ): Promise<void>;
   /** Waiting ones, then those finished in the last 30 days. */
   listBillingStops(): Promise<BillingStop[]>;
   /** The latest 100, newest first. */
@@ -552,6 +582,32 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
         seenAt: row.seen_at!,
         reason: row.reason!,
       }));
+    },
+    async listRecordReports() {
+      const rows = await call<Row[]>('admin_list_record_reports');
+      return rows.map((row) => ({
+        id: row.id!,
+        kind: row.kind as RecordReport['kind'],
+        status: row.status as RecordReport['status'],
+        note: row.note!,
+        reply: row.reply,
+        createdAt: row.created_at!,
+        resolvedAt: row.resolved_at,
+        memberEmail: row.member_email,
+        gymName: row.gym_name,
+        emirate: row.emirate,
+        checkedInAt: row.checked_in_at,
+        planName: row.plan_name,
+        periodStart: row.period_start,
+        periodEnd: row.period_end,
+      }));
+    },
+    async resolveRecordReport(id, outcome, reply) {
+      await call('admin_resolve_record_report', {
+        p_report: id,
+        p_outcome: outcome,
+        p_reply: reply,
+      });
     },
     async listBillingStops() {
       const rows = await call<Row[]>('admin_list_billing_stops');
