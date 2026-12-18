@@ -64,6 +64,14 @@ export interface StripeApi {
   updateSubscription(id: string, params: { cancel_at_period_end: boolean }): Promise<void>;
 }
 
+/**
+ * Stripe's current copy of a subscription. Stripe does not send its messages
+ * in order, so the webhook saves what Stripe says now, not what a message says.
+ */
+export interface SubscriptionSource {
+  retrieveSubscription(id: string): Promise<Stripe.Subscription>;
+}
+
 /** Checks Stripe's signature and age, and returns the event. Throws if either fails. */
 export type Verifier = (body: string, signature: string) => Promise<Stripe.Event>;
 
@@ -110,7 +118,11 @@ const idOf = (value: string | { id: string } | null | undefined) =>
 // Fils to dirhams, avoiding floating-point leftovers.
 const toAed = (fils: number) => Math.round(fils) / 100;
 
-async function handleEvent(event: Stripe.Event, store: BillingStore) {
+async function handleEvent(
+  event: Stripe.Event,
+  store: BillingStore,
+  subscriptions: SubscriptionSource,
+) {
   switch (event.type) {
     case 'invoice.paid': {
       const invoice = event.data.object;
@@ -145,13 +157,30 @@ async function handleEvent(event: Stripe.Event, store: BillingStore) {
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
-      const subscription = event.data.object;
-      const periodEnd = subscription.items?.data?.[0]?.current_period_end;
+      // The message only says which subscription changed. A late message must
+      // not undo a newer change, so save Stripe's current copy. If Stripe
+      // cannot be asked, this throws and Stripe sends the message again.
+      const sent = event.data.object;
+      let latest: Stripe.Subscription;
+      try {
+        latest = await subscriptions.retrieveSubscription(sent.id);
+      } catch (error) {
+        if (!isAlreadyGone(error)) throw error;
+        await store.setStatus({
+          customer: idOf(sent.customer)!,
+          subscription: sent.id,
+          status: 'canceled',
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: null,
+        });
+        return;
+      }
+      const periodEnd = latest.items?.data?.[0]?.current_period_end;
       await store.setStatus({
-        customer: idOf(subscription.customer)!,
-        subscription: subscription.id,
-        status: mapStatus(subscription.status),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
+        customer: idOf(latest.customer)!,
+        subscription: latest.id,
+        status: mapStatus(latest.status),
+        cancelAtPeriodEnd: latest.cancel_at_period_end,
         currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : null,
       });
       return;
@@ -162,7 +191,11 @@ async function handleEvent(event: Stripe.Event, store: BillingStore) {
   }
 }
 
-export function makeWebhookHandler(deps: { verify: Verifier; store: BillingStore }) {
+export function makeWebhookHandler(deps: {
+  verify: Verifier;
+  store: BillingStore;
+  subscriptions: SubscriptionSource;
+}) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') return json(405, { error: 'method_not_allowed' });
     const signature = request.headers.get('stripe-signature');
@@ -177,7 +210,7 @@ export function makeWebhookHandler(deps: { verify: Verifier; store: BillingStore
 
     if (await deps.store.eventSeen(event.id)) return json(200, { received: true });
     try {
-      await handleEvent(event, deps.store);
+      await handleEvent(event, deps.store, deps.subscriptions);
     } catch (error) {
       // Not marked handled, so Stripe sends it again. Every step can safely
       // run twice. The reason is logged, never returned.
