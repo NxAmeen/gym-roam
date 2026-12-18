@@ -353,7 +353,7 @@ function Gyms({ api }: { api: AdminApi }) {
         </p>
       )}
       <form onSubmit={addBusiness}>
-        <Field label="Business name" value={name} onChange={setName} required />
+        <Field label="Business name" value={name} onChange={setName} required maxLength={200} />
         <button type="submit">Add business</button>
       </form>
       {data.partners.length === 0 && <p>No gym businesses yet.</p>}
@@ -437,19 +437,27 @@ function Business({
         <Field
           label="Trade licence number"
           ltr
+          maxLength={50}
           value={details.tradeLicenceNumber}
           onChange={set('tradeLicenceNumber')}
         />
-        <Field label="Contact name" value={details.contactName} onChange={set('contactName')} />
+        <Field
+          label="Contact name"
+          value={details.contactName}
+          onChange={set('contactName')}
+          maxLength={100}
+        />
         <Field
           label="Contact email"
           type="email"
+          maxLength={254}
           value={details.contactEmail}
           onChange={set('contactEmail')}
         />
         <Field
           label="Contact phone"
           ltr
+          maxLength={30}
           value={details.contactPhone}
           onChange={set('contactPhone')}
         />
@@ -519,6 +527,7 @@ function Business({
       <form onSubmit={addBranch}>
         <Field
           label="Branch name"
+          maxLength={100}
           value={branch.name}
           onChange={(name) => setBranch({ ...branch, name })}
           required
@@ -535,6 +544,7 @@ function Business({
         </select>
         <Field
           label="Address"
+          maxLength={300}
           value={branch.address}
           onChange={(address) => setBranch({ ...branch, address })}
           required

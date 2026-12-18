@@ -151,6 +151,24 @@ describe('corrections', () => {
     );
   });
 
+  it('stops the withdraw reason at 200 characters', async () => {
+    await open(fakeApi());
+
+    click('Withdraw correction for Partner One, October 2026');
+
+    expect(screen.getByLabelText('Reason for withdrawing').getAttribute('maxlength')).toBe('200');
+  });
+
+  it('explains an account number in the withdraw reason', async () => {
+    await open(fakeApi({ withdrawCorrection: failing('looks_like_iban') }));
+
+    click('Withdraw correction for Partner One, October 2026');
+    type('Reason for withdrawing', 'Pay back to DE89 3704 0044 0532 0130 00');
+    click('Confirm withdraw');
+
+    await screen.findByText('That looks like an account number. Leave it out.');
+  });
+
   it('offers no withdrawal once an approved month has used it', async () => {
     const used = { ...waiting, used: 25, waiting: 0 };
     await open(fakeApi({ listCorrections: vi.fn(async () => [used]) }));

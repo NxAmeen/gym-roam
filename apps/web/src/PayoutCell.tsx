@@ -74,6 +74,7 @@ export function PayoutCell({
         <form onSubmit={cancel}>
           <Field
             label={`Reason for cancelling the payout to ${name}`}
+            maxLength={200}
             value={reason}
             onChange={setReason}
             required

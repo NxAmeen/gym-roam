@@ -36,6 +36,7 @@ function messageFor(error: unknown): string {
   if (code === 'already_cancelled') return 'That payout is already cancelled.';
   if (code === 'nothing_to_pay') return 'There is nothing to pay this gym.';
   if (code === 'reason_required') return 'Give a reason for cancelling.';
+  if (code === 'invalid_reason') return 'Write a reason, up to 200 characters.';
   if (code === 'calculate_again') return 'Corrections changed. Calculate again before approving.';
   return 'Something went wrong. Try again.';
 }

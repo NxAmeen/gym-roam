@@ -119,6 +119,7 @@ export function Workouts({ api }: { api: AdminApi }) {
         )}
         <Field
           label="Title"
+          maxLength={100}
           value={form.title}
           onChange={(title) => setForm({ ...form, title })}
           required
@@ -144,6 +145,7 @@ export function Workouts({ api }: { api: AdminApi }) {
         />
         <Field
           label="Category"
+          maxLength={50}
           value={form.category}
           onChange={(category) => setForm({ ...form, category })}
           required
@@ -167,6 +169,7 @@ export function Workouts({ api }: { api: AdminApi }) {
             <legend>Exercise {index + 1}</legend>
             <Field
               label={`Exercise ${index + 1} name`}
+              maxLength={100}
               value={row.name}
               onChange={setRow(index, 'name')}
               required
@@ -180,6 +183,7 @@ export function Workouts({ api }: { api: AdminApi }) {
             />
             <Field
               label={`Exercise ${index + 1} reps`}
+              maxLength={50}
               value={row.reps}
               onChange={setRow(index, 'reps')}
               required

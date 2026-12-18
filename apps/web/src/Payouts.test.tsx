@@ -145,6 +145,42 @@ describe('payouts', () => {
     await waitFor(() => expect(api.cancelPayout).toHaveBeenCalledWith('pay2', 'Wrong reference'));
   });
 
+  it('stops the cancel reason at 200 characters', async () => {
+    await open(fakeApi());
+
+    click('Cancel payout to Partner Two');
+
+    expect(
+      screen
+        .getByLabelText('Reason for cancelling the payout to Partner Two')
+        .getAttribute('maxlength'),
+    ).toBe('200');
+  });
+
+  it('explains an account number in the cancel reason', async () => {
+    const api = fakeApi({ cancelPayout: failing('looks_like_iban') });
+    await open(api);
+
+    click('Cancel payout to Partner Two');
+    type('Reason for cancelling the payout to Partner Two', 'Refund to GB82 WEST 1234 5698 7654 32');
+    click('Confirm cancel');
+
+    await screen.findByText(
+      'That looks like an account number. Enter the transfer reference instead.',
+    );
+  });
+
+  it('says when the cancel reason is too long', async () => {
+    const api = fakeApi({ cancelPayout: failing('invalid_reason') });
+    await open(api);
+
+    click('Cancel payout to Partner Two');
+    type('Reason for cancelling the payout to Partner Two', 'Wrong reference');
+    click('Confirm cancel');
+
+    await screen.findByText('Write a reason, up to 200 characters.');
+  });
+
   it('can back out of cancelling', async () => {
     const api = fakeApi();
     await open(api);

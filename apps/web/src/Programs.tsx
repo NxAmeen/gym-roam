@@ -126,6 +126,7 @@ export function Programs({ api }: { api: AdminApi }) {
         )}
         <Field
           label="Title"
+          maxLength={100}
           value={form.title}
           onChange={(title) => setForm({ ...form, title })}
           required
