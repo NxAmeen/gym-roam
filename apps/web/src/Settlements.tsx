@@ -24,7 +24,8 @@ function lastMonth(): string {
 function messageFor(error: unknown): string {
   const code = (error as { message?: string })?.message;
   if (code === 'share_not_set') return 'Set the gyms’ share first.';
-  if (code === 'month_not_over') return 'That month is not over yet.';
+  if (code === 'month_not_over')
+    return 'A month can be calculated 24 hours after it ends, so late offline visits are included.';
   if (code === 'already_approved') return 'That month is already approved.';
   if (code === 'invalid_share') return 'The share must be more than 0 and at most 100.';
   if (code === 'invalid_date') return 'Choose a date from the approval day up to today.';

@@ -5,7 +5,7 @@
 
 begin;
 
-select plan(34);
+select plan(35);
 
 -- A: administrator. O1 owns Partner One, O2 owns Partner Two. M: member.
 insert into auth.users (id, email) values
@@ -100,6 +100,9 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_record_payout(current_setting('test.s1')::uuid, current_setting('test.today')::date, 'to ae00 0000 0000 0000 0000 000')$$,
   'P0001', 'looks_like_iban', 'an account number typed with spaces is refused');
+select throws_ok(
+  $$select public.admin_record_payout(current_setting('test.s1')::uuid, current_setting('test.today')::date, 'GB82 WEST 1234 5698 7654 32')$$,
+  'P0001', 'looks_like_iban', 'an IBAN from another country is refused');
 
 -- 17-19. Recording copies the full amount. A second one is refused.
 select lives_ok(

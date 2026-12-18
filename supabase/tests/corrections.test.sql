@@ -4,7 +4,7 @@
 
 begin;
 
-select plan(48);
+select plan(49);
 
 -- A: administrator. O1 owns Partner One, O2 owns Partner Two. M: member.
 insert into auth.users (id, email) values
@@ -96,6 +96,9 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_add_correction('c7100000-0000-0000-0000-000000000001', '2026-01-01', 25, 'AE00 0000 0000 0000 0000 000')$$,
   'P0001', 'looks_like_iban', 'an account number is refused');
+select throws_ok(
+  $$select public.admin_add_correction('c7100000-0000-0000-0000-000000000001', '2026-01-01', 25, 'Pay to GB82 WEST 1234 5698 7654 32')$$,
+  'P0001', 'looks_like_iban', 'an IBAN from another country is refused');
 select throws_ok(
   $$select public.admin_add_correction('c7100000-0000-0000-0000-000000000001', '2026-01-01', -105.01, 'Overpaid')$$,
   'P0001', 'too_much', 'a deduction cannot be more than the month paid');
