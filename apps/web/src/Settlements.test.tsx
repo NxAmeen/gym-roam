@@ -210,7 +210,9 @@ describe('settlements', () => {
 
     click('Calculate');
 
-    await screen.findByText('That month is not over yet.');
+    await screen.findByText(
+      'A month can be calculated 24 hours after it ends, so late offline visits are included.',
+    );
   });
 
   it('shows a message without the raw error when loading fails', async () => {

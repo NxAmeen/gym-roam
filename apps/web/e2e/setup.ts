@@ -15,7 +15,7 @@ export const accounts = {
   member: 'e2e-member@example.test',
 };
 
-// The gym the settlement test pays: one 300 AED period last month, 3 visits.
+// The gym the settlement test pays: one 300 AED period two months back, 3 visits.
 // Its owner then checks the statement.
 export const settleGym = 'E2E Settle Gym';
 export const settleBranch = 'E2E Settle Branch';
@@ -25,18 +25,27 @@ export const settleBranch = 'E2E Settle Branch';
 export const reportsBranch = 'E2E Reports Branch';
 export const reportNote = 'E2E: I was not at this gym that day.';
 
-function lastMonth(): { year: number; month: number } {
+// The settlement tests pay a month two months back, not last month: a month
+// can be calculated only 24 hours after it ends, so last month would not be
+// ready on the 1st and 2nd of every month.
+function settleMonthParts(): { year: number; month: number } {
   const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' })
     .format(new Date())
     .split('-')
     .map(Number);
-  return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  const months = year * 12 + (month - 1) - 2;
+  return { year: Math.floor(months / 12), month: (months % 12) + 1 };
 }
 
-/** A day of last month (UAE time), as YYYY-MM-DD. */
-export function lastMonthDay(d: number): string {
-  const { year, month } = lastMonth();
-  return `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+/** The month the settlement tests pay, as YYYY-MM (UAE time). */
+export const settleMonth = (() => {
+  const { year, month } = settleMonthParts();
+  return `${year}-${String(month).padStart(2, '0')}`;
+})();
+
+/** A day of that month (UAE time), as YYYY-MM-DD. */
+export function settleMonthDay(d: number): string {
+  return `${settleMonth}-${String(d).padStart(2, '0')}`;
 }
 
 export default async function setup() {
@@ -58,7 +67,7 @@ export default async function setup() {
     if (error) throw new Error(`Could not create ${email}: ${error.message}`);
   }
 
-  const day = (d: number) => `'${lastMonthDay(d)} 10:00+04'`;
+  const day = (d: number) => `'${settleMonthDay(d)} 10:00+04'`;
 
   localExec(`
 do $$
@@ -91,7 +100,7 @@ begin
   from unnest(array[${day(3)}, ${day(4)}, ${day(5)}]::timestamptz[]) as at;
 
   -- One visit now, in its own gym, with an open report from the member. It is
-  -- this month, so the settlement test (last month) never counts it.
+  -- this month, so the settlement test (two months back) never counts it.
   insert into public.partners (legal_name, status) values ('E2E Reports Gym', 'active')
   returning id into partner;
   insert into public.gym_locations (partner_id, name, emirate, address, status)

@@ -30,6 +30,8 @@ Dates are in the month after the one being paid, UAE time.
 
 Do not calculate before the 3rd. A gym desk without a connection can send its
 visits up to 24 hours late, and a visit that arrives after approval is never paid.
+The system enforces a floor: it refuses to calculate a month until 24 hours after
+it ends, and shows why. The 3rd stays the date to aim for.
 
 ## 1. Calculate
 
