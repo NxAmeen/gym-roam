@@ -68,7 +68,13 @@ function Row({
       )}
       {asking && !correction.withdrawn && (
         <form onSubmit={withdraw}>
-          <Field label="Reason for withdrawing" value={reason} onChange={setReason} required />
+          <Field
+            label="Reason for withdrawing"
+            value={reason}
+            onChange={setReason}
+            required
+            maxLength={200}
+          />
           <button type="submit">Confirm withdraw</button>
           <button type="button" onClick={() => setAsking(false)}>
             Keep it

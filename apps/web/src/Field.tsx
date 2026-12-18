@@ -12,6 +12,7 @@ export function Field({
   required = false,
   step,
   ltr = false,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -22,6 +23,8 @@ export function Field({
   step?: string;
   /** Keep the box left-to-right in an Arabic page: references, codes, licence numbers. */
   ltr?: boolean;
+  /** The longest text the database accepts. The box stops typing there. */
+  maxLength?: number;
 }) {
   const id = useId();
   const leftToRight = ltr || ltrTypes.includes(type);
@@ -34,6 +37,7 @@ export function Field({
         value={value}
         required={required}
         step={step}
+        maxLength={maxLength}
         dir={leftToRight ? 'ltr' : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
