@@ -129,6 +129,9 @@ class _MembershipScreenState extends State<MembershipScreen> with WidgetsBinding
         const SizedBox(height: 16),
         if (membership.planName != null) Text(membership.planName!),
         if (price != null) Text(_priceText(membership.currency, price)),
+        if (membership.visitLimit case final limit?)
+          Text('${(limit - (membership.visitsUsed ?? 0)).clamp(0, limit)} of $limit '
+              'visits left this period'),
         if (billingLine != null) ...[const SizedBox(height: 16), billingLine],
         if (billing != null) ...[const SizedBox(height: 24), _manageButton()],
         ?_messageText(),

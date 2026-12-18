@@ -17,6 +17,7 @@ const _refusals = {
   'too_many_attempts': 'Too many wrong codes. Wait a minute.',
   'location_unavailable': 'This gym cannot admit members right now.',
   'not_staff': 'You are not staff at this gym.',
+  'visit_limit_reached': 'Visit limit reached for this period.',
 };
 
 enum _Outcome { admitted, saved, refused }

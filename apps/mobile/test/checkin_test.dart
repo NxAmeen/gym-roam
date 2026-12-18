@@ -80,6 +80,12 @@ void main() {
       expect(find.text("You don't have an active subscription."), findsOneWidget);
     });
 
+    testWidgets('explains that the visits for this period are used', (tester) async {
+      await pumpMember(tester, FakeCheckInService(issueError: VisitLimitReached()));
+
+      expect(find.text("You've used all your visits for this period."), findsOneWidget);
+    });
+
     testWidgets('can retry after another error', (tester) async {
       final service = FakeCheckInService(issueError: Exception('boom'));
       await pumpMember(tester, service);
@@ -116,6 +122,7 @@ void main() {
       'too_many_attempts': 'Too many wrong codes. Wait a minute.',
       'location_unavailable': 'This gym cannot admit members right now.',
       'not_staff': 'You are not staff at this gym.',
+      'visit_limit_reached': 'Visit limit reached for this period.',
       'something_new': 'Not admitted.',
     };
     refusals.forEach((result, message) {

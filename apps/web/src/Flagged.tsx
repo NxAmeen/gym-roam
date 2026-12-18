@@ -13,6 +13,7 @@ const reasons: Record<string, string> = {
   own_code: "Staff member's own code",
   location_unavailable: 'Gym could not admit members',
   staff_removed: 'Staff member removed',
+  visit_limit_reached: 'Visit limit reached',
 };
 
 /** Offline check-ins that failed the server's check. */
