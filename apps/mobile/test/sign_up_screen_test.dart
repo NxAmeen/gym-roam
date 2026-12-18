@@ -112,6 +112,29 @@ void main() {
     expect(find.byType(SignUpScreen), findsNothing);
   });
 
+  testWidgets('when the server wants an email confirmation, says to check the email',
+      (tester) async {
+    final service = FakeAuthService(signUpSignsIn: false);
+    await openSignUp(tester, service);
+
+    await enter(tester, 'Email', 'new@example.test');
+    await enter(tester, 'Password', 'abcdefgh');
+    await tickConsent(tester);
+    await submit(tester);
+
+    // Nobody is signed in, so the screen stays and tells them what to do.
+    expect(find.byType(SignUpScreen), findsOneWidget);
+    expect(
+      find.text('Check your email to confirm your account, then sign in.'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Create account'), findsNothing);
+
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Back to sign in'));
+    expect(find.byType(SignUpScreen), findsNothing);
+    expect(find.byType(SignInScreen), findsOneWidget);
+  });
+
   testWidgets('a failed sign-up shows a generic message and stays', (tester) async {
     final service = FakeAuthService(signUpError: Exception('user already registered'));
     await openSignUp(tester, service);

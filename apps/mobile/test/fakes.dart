@@ -89,6 +89,8 @@ class FakeAuthService implements AuthService {
   FakeAuthService({
     this.signInError,
     this.signUpError,
+    this.signUpSignsIn = true,
+    this.signOutError,
     this.profile,
     this.profileError,
     this.updateError,
@@ -228,6 +230,10 @@ class FakeAuthService implements AuthService {
 
   final Object? signInError;
   final Object? signUpError;
+
+  /// False when the server wants an email confirmation before signing in.
+  final bool signUpSignsIn;
+  final Object? signOutError;
   int signUpCalls = 0;
   String? lastConsentVersion;
   Map<String, dynamic>? profile;
@@ -251,7 +257,7 @@ class FakeAuthService implements AuthService {
   }
 
   @override
-  Future<void> signUp({
+  Future<bool> signUp({
     required String email,
     required String password,
     required String? fullName,
@@ -265,11 +271,13 @@ class FakeAuthService implements AuthService {
     lastEmirate = emirate;
     lastConsentVersion = consentVersion;
     if (signUpError != null) throw signUpError!;
+    return signUpSignsIn;
   }
 
   @override
   Future<void> signOut() async {
     signOutCalls++;
+    if (signOutError != null) throw signOutError!;
   }
 
   @override
