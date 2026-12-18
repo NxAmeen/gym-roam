@@ -1,16 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../emirates.dart';
+import '../link_opener.dart';
 import '../theme.dart';
 import 'gym_service.dart';
+import 'maps_link.dart';
 
 const _all = 'All';
 
 /// Lists participating gyms, with an Emirate filter.
 class GymsScreen extends StatefulWidget {
-  const GymsScreen({super.key, required this.gymService});
+  const GymsScreen({
+    super.key,
+    required this.gymService,
+    this.linkOpener = const BrowserLinkOpener(),
+  });
 
   final GymService gymService;
+
+  /// Opens a gym on the map. Tests replace it so no browser is started.
+  final LinkOpener linkOpener;
 
   @override
   State<GymsScreen> createState() => _GymsScreenState();
@@ -106,7 +115,7 @@ class _GymsScreenState extends State<GymsScreen> {
                       style: const TextStyle(color: AppColors.muted),
                     ),
                   ),
-                  for (final gym in gyms) _GymCard(gym: gym),
+                  for (final gym in gyms) _GymCard(gym: gym, linkOpener: widget.linkOpener),
                 ],
               );
             },
@@ -118,9 +127,21 @@ class _GymsScreenState extends State<GymsScreen> {
 }
 
 class _GymCard extends StatelessWidget {
-  const _GymCard({required this.gym});
+  const _GymCard({required this.gym, required this.linkOpener});
 
   final Gym gym;
+  final LinkOpener linkOpener;
+
+  Future<void> _openMap(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await linkOpener.open(gymMapsLink(gym));
+    } catch (_) {}
+    if (!opened) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not open the map.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +192,14 @@ class _GymCard extends StatelessWidget {
                 Text(
                   '${gym.address}, ${gym.emirate}',
                   style: const TextStyle(color: AppColors.muted),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
+                  onPressed: () => _openMap(context),
+                  child: const Text('Open in Maps'),
                 ),
               ],
             ),
