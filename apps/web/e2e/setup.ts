@@ -11,6 +11,7 @@ export const accounts = {
   settlementAdmin: 'e2e-admin-settlement@example.test',
   owner: 'e2e-owner@example.test',
   settleOwner: 'e2e-owner-settle@example.test',
+  reportsAdmin: 'e2e-admin-reports@example.test',
   member: 'e2e-member@example.test',
 };
 
@@ -18,6 +19,11 @@ export const accounts = {
 // Its owner then checks the statement.
 export const settleGym = 'E2E Settle Gym';
 export const settleBranch = 'E2E Settle Branch';
+
+// The gym and open report the reports test answers: one visit by the member,
+// which the member says was not theirs.
+export const reportsBranch = 'E2E Reports Branch';
+export const reportNote = 'E2E: I was not at this gym that day.';
 
 function lastMonth(): { year: number; month: number } {
   const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' })
@@ -61,10 +67,11 @@ declare
   plan uuid;
   partner uuid;
   branch uuid;
+  visit uuid;
 begin
   insert into public.admins (id)
   select id from auth.users
-  where email in ('${accounts.onboardingAdmin}', '${accounts.settlementAdmin}');
+  where email in ('${accounts.onboardingAdmin}', '${accounts.settlementAdmin}', '${accounts.reportsAdmin}');
 
   insert into public.plans (name, price, is_active) values ('E2E Plan', 300, false)
   returning id into plan;
@@ -82,6 +89,19 @@ begin
   insert into public.check_ins (member_id, gym_location_id, checked_in_at, verification_method, verified_by, token_id)
   select member, branch, at, 'qr', member, gen_random_uuid()
   from unnest(array[${day(3)}, ${day(4)}, ${day(5)}]::timestamptz[]) as at;
+
+  -- One visit now, in its own gym, with an open report from the member. It is
+  -- this month, so the settlement test (last month) never counts it.
+  insert into public.partners (legal_name, status) values ('E2E Reports Gym', 'active')
+  returning id into partner;
+  insert into public.gym_locations (partner_id, name, emirate, address, status)
+  values (partner, '${reportsBranch}', 'Dubai', '2 Test Street', 'approved')
+  returning id into branch;
+  insert into public.check_ins (member_id, gym_location_id, verification_method, verified_by, token_id)
+  values (member, branch, 'qr', member, gen_random_uuid())
+  returning id into visit;
+  insert into public.record_reports (member_id, kind, check_in_id, note)
+  values (member, 'visit', visit, '${reportNote}');
 end $$;
 `);
 }
