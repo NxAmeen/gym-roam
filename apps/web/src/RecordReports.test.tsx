@@ -119,6 +119,38 @@ describe('record reports', () => {
     );
   });
 
+  it('updates the menu count after a report is answered and another section is opened', async () => {
+    let answered = false;
+    const api = fakeApi({
+      listRecordReports: vi.fn(async () =>
+        answered
+          ? [{ ...visitReport, status: 'fixed' as const, reply: 'Done.' }, membershipReport]
+          : [visitReport, membershipReport],
+      ),
+      resolveRecordReport: vi.fn(async () => {
+        answered = true;
+      }),
+    });
+    await openReports(api);
+    expect(
+      await screen.findByRole('button', { name: 'Record reports', description: '1 waiting' }),
+    ).toBeTruthy();
+
+    const row = await openRow();
+    fireEvent.click(row.getByLabelText('Fixed'));
+    fireEvent.change(row.getByLabelText('Reply to the member'), { target: { value: 'Done.' } });
+    fireEvent.click(row.getByRole('button', { name: 'Send answer' }));
+    await waitFor(() => expect(api.resolveRecordReport).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Flagged visits' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Record reports', description: '1 waiting' }),
+      ).toBeNull(),
+    );
+  });
+
   it('needs an outcome and a reply', async () => {
     const api = fakeApi();
     await openReports(api);
