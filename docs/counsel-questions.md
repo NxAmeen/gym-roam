@@ -37,7 +37,7 @@ No. 45 of 2021). We have not confirmed which of its rules bind us.
 
 **1.2 Does our deletion model meet the law?**
 - *Now:* a member asks for deletion and has 10 days to cancel. After that the
-  login is removed and name, email, phone and Emirate are erased. Visit and
+  login is removed and name, email and Emirate are erased. Visit and
   subscription records stay under a random member id, so gym payouts can still
   be checked. Workout history is erased.
   ([ADR-010](adr/010-account-deletion.md))

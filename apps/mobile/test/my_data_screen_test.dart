@@ -12,7 +12,6 @@ final Map<String, dynamic> copy = {
   'profile': {
     'full_name': 'Member A',
     'email': 'a@example.test',
-    'phone': null,
     'emirate_of_residence': 'Dubai',
     'consent_version': 'test-1',
     'consented_at': '2026-01-01T08:00:00Z',
@@ -54,7 +53,8 @@ void main() {
 
     expect(find.text('Name: Member A'), findsOneWidget);
     expect(find.text('Email: a@example.test'), findsOneWidget);
-    expect(find.text('Phone: Not given'), findsOneWidget);
+    // No phone number is held, so none is listed.
+    expect(find.textContaining('Phone'), findsNothing);
     expect(find.text('Monthly, AED 300.00'), findsOneWidget);
     expect(find.text('Marina Test, Dubai'), findsOneWidget);
     expect(find.textContaining('Short code'), findsOneWidget);
