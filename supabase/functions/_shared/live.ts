@@ -12,6 +12,7 @@ import {
   type StopStore,
   type StopStripe,
   type StripeApi,
+  type SubscriptionSource,
 } from './billing.ts';
 
 export function env(name: string): string {
@@ -153,6 +154,13 @@ export function stripeApi(stripe: Stripe): StripeApi {
     async updateSubscription(id, params) {
       await stripe.subscriptions.update(id, params);
     },
+  };
+}
+
+/** Stripe's current copy of a subscription, for the webhook. */
+export function stripeSubscriptions(stripe: Stripe): SubscriptionSource {
+  return {
+    retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
   };
 }
 

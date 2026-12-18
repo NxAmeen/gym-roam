@@ -12,6 +12,7 @@ import {
   type StopStore,
   type StopStripe,
   type StripeApi,
+  type SubscriptionSource,
   isAlreadyGone,
   makeCancelHandler,
   makeCheckoutHandler,
@@ -147,11 +148,30 @@ const subscription = (status: string, overrides: Record<string, unknown> = {}) =
   ...overrides,
 });
 
+/** Stripe's current copy of a subscription, as the webhook looks it up. */
+class FakeSubscriptions implements SubscriptionSource {
+  latest: Record<string, unknown> | null = null;
+  error: unknown = null;
+  asked: string[] = [];
+  retrieveSubscription(id: string) {
+    this.asked.push(id);
+    if (this.error) return Promise.reject(this.error);
+    if (!this.latest) return Promise.reject(new Error('no subscription set in the fake'));
+    return Promise.resolve(this.latest as unknown as Stripe.Subscription);
+  }
+}
+
+const subscriptionsNow = (latest: Record<string, unknown>) => {
+  const fake = new FakeSubscriptions();
+  fake.latest = latest;
+  return fake;
+};
+
 // ------------------------------------------------------------------ webhook
 
 Deno.test('webhook: a request without a signature is refused', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(new Request('http://localhost/', { method: 'POST', body: '{}' }));
   assert.equal(response.status, 400);
   assert.deepEqual(store.claimed, []);
@@ -159,7 +179,7 @@ Deno.test('webhook: a request without a signature is refused', async () => {
 
 Deno.test('webhook: a wrong signature is refused and nothing is recorded', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(
     await signed(event('evt_1', 'invoice.paid', paidInvoice()), { secret: 'whsec_wrong' }),
   );
@@ -170,7 +190,7 @@ Deno.test('webhook: a wrong signature is refused and nothing is recorded', async
 
 Deno.test('webhook: an old message is refused', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const anHourAgo = Math.floor(Date.now() / 1000) - 3600;
   const response = await handle(
     await signed(event('evt_1', 'invoice.paid', paidInvoice()), { timestamp: anHourAgo }),
@@ -180,14 +200,14 @@ Deno.test('webhook: an old message is refused', async () => {
 });
 
 Deno.test('webhook: only POST is accepted', async () => {
-  const handle = makeWebhookHandler({ verify, store: new FakeStore() });
+  const handle = makeWebhookHandler({ verify, store: new FakeStore(), subscriptions: new FakeSubscriptions() });
   const response = await handle(new Request('http://localhost/', { method: 'GET' }));
   assert.equal(response.status, 405);
 });
 
 Deno.test('webhook: a paid invoice records one period in dirhams', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(await signed(event('evt_1', 'invoice.paid', paidInvoice())));
   assert.equal(response.status, 200);
   assert.deepEqual(store.periods, [{
@@ -206,7 +226,7 @@ Deno.test('webhook: a paid invoice records one period in dirhams', async () => {
 Deno.test('webhook: an event already handled is skipped', async () => {
   const store = new FakeStore();
   store.seen.add('evt_1');
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(await signed(event('evt_1', 'invoice.paid', paidInvoice())));
   assert.equal(response.status, 200);
   assert.deepEqual(store.periods, []);
@@ -215,7 +235,7 @@ Deno.test('webhook: an event already handled is skipped', async () => {
 Deno.test('webhook: a failure is not marked handled, so Stripe retries', async () => {
   const store = new FakeStore();
   store.fail = true;
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(await signed(event('evt_1', 'invoice.paid', paidInvoice())));
   assert.equal(response.status, 500);
   assert.deepEqual(store.claimed, []);
@@ -224,7 +244,7 @@ Deno.test('webhook: a failure is not marked handled, so Stripe retries', async (
 
 Deno.test('webhook: an invoice in another currency is not recorded', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(
     await signed(event('evt_1', 'invoice.paid', paidInvoice({ currency: 'usd' }))),
   );
@@ -235,7 +255,7 @@ Deno.test('webhook: an invoice in another currency is not recorded', async () =>
 
 Deno.test('webhook: an invoice without a subscription is ignored', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(
     await signed(event('evt_1', 'invoice.paid', paidInvoice({ parent: null }))),
   );
@@ -246,7 +266,7 @@ Deno.test('webhook: an invoice without a subscription is ignored', async () => {
 
 Deno.test('webhook: a completed checkout links the subscription', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(await signed(event('evt_1', 'checkout.session.completed', {
     id: 'cs_1',
     object: 'checkout.session',
@@ -261,13 +281,15 @@ Deno.test('webhook: a completed checkout links the subscription', async () => {
 
 Deno.test('webhook: a subscription change records the status', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const subscriptions = subscriptionsNow(subscription('active', { cancel_at_period_end: true }));
+  const handle = makeWebhookHandler({ verify, store, subscriptions });
   const response = await handle(await signed(event(
     'evt_1',
     'customer.subscription.updated',
     subscription('active', { cancel_at_period_end: true }),
   )));
   assert.equal(response.status, 200);
+  assert.deepEqual(subscriptions.asked, ['sub_1']);
   assert.deepEqual(store.statuses, [{
     customer: 'cus_1',
     subscription: 'sub_1',
@@ -279,14 +301,62 @@ Deno.test('webhook: a subscription change records the status', async () => {
 
 Deno.test('webhook: a deleted subscription is recorded as cancelled', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({
+    verify,
+    store,
+    subscriptions: subscriptionsNow(subscription('canceled')),
+  });
   await handle(await signed(event('evt_1', 'customer.subscription.deleted', subscription('canceled'))));
   assert.equal(store.statuses[0].status, 'canceled');
 });
 
+Deno.test("webhook: a late message cannot undo a newer status: Stripe's current one is saved", async () => {
+  const store = new FakeStore();
+  // Stripe has since cancelled it; the "active" message arrives late.
+  const subscriptions = subscriptionsNow(subscription('canceled'));
+  const handle = makeWebhookHandler({ verify, store, subscriptions });
+  const response = await handle(
+    await signed(event('evt_old', 'customer.subscription.updated', subscription('active'))),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(store.statuses.length, 1);
+  assert.equal(store.statuses[0].status, 'canceled');
+});
+
+Deno.test('webhook: if Stripe cannot be asked, nothing is saved and Stripe retries', async () => {
+  const store = new FakeStore();
+  const subscriptions = new FakeSubscriptions();
+  subscriptions.error = Object.assign(new Error('connection'), { code: 'api_connection_error' });
+  const handle = makeWebhookHandler({ verify, store, subscriptions });
+  const response = await handle(
+    await signed(event('evt_1', 'customer.subscription.updated', subscription('active'))),
+  );
+  assert.equal(response.status, 500);
+  assert.deepEqual(store.statuses, []);
+  assert.deepEqual(store.claimed, []);
+});
+
+Deno.test('webhook: a subscription Stripe no longer has is recorded as cancelled', async () => {
+  const store = new FakeStore();
+  const subscriptions = new FakeSubscriptions();
+  subscriptions.error = Object.assign(new Error('missing'), { code: 'resource_missing' });
+  const handle = makeWebhookHandler({ verify, store, subscriptions });
+  const response = await handle(
+    await signed(event('evt_1', 'customer.subscription.updated', subscription('active'))),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(store.statuses, [{
+    customer: 'cus_1',
+    subscription: 'sub_1',
+    status: 'canceled',
+    cancelAtPeriodEnd: false,
+    currentPeriodEnd: null,
+  }]);
+});
+
 Deno.test('webhook: other events are acknowledged and change nothing', async () => {
   const store = new FakeStore();
-  const handle = makeWebhookHandler({ verify, store });
+  const handle = makeWebhookHandler({ verify, store, subscriptions: new FakeSubscriptions() });
   const response = await handle(await signed(event('evt_1', 'customer.created', { id: 'cus_1' })));
   assert.equal(response.status, 200);
   assert.deepEqual(store.periods, []);

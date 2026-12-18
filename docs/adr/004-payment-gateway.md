@@ -19,7 +19,8 @@
    active plan and returns its link. The app opens it in the browser.
 2. Stripe sends events to a webhook Edge Function. It checks Stripe's
    signature before reading anything, and records each event id once, so a
-   repeated event changes nothing.
+   repeated event changes nothing. Stripe does not send events in order, so
+   for a subscription change it saves Stripe's current copy, not the event's.
 3. Each paid monthly invoice adds one membership period to `subscriptions`,
    with the amount paid copied in. Settlements (ADR-006) work on these periods
    unchanged.
