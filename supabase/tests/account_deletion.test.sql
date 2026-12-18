@@ -13,9 +13,6 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('e0000000-0000-0000-0000-00000000000b', 'delete-b@example.test', '{"full_name":"Member B"}'),
   ('e0000000-0000-0000-0000-00000000000c', 'delete-c@example.test', '{"full_name":"Member C"}');
 
-update public.members set phone = '000'
-  where id = 'e0000000-0000-0000-0000-00000000000a';
-
 insert into public.partners (id, legal_name, status) values
   ('e1000000-0000-0000-0000-000000000001', 'Deletion Test Partner', 'active');
 insert into public.gym_locations (id, partner_id, name, emirate, address, status) values
@@ -103,10 +100,10 @@ select is(
   (select count(*)::int from auth.users where id = 'e0000000-0000-0000-0000-00000000000a'),
   0, 'the login is removed');
 select ok(
-  (select full_name is null and phone is null and email is null
+  (select full_name is null and email is null
       and emirate_of_residence is null and deleted_at is not null
      from public.members where id = 'e0000000-0000-0000-0000-00000000000a'),
-  'name, phone, email and Emirate are erased');
+  'name, email and Emirate are erased');
 select is(
   (select count(*)::int from public.check_ins where member_id = 'e0000000-0000-0000-0000-00000000000a'),
   1, 'the visit record stays');

@@ -146,7 +146,6 @@ class _MyDataScreenState extends State<MyDataScreen> {
         for (final (label, value) in [
           ('Name', profile['full_name']),
           ('Email', profile['email']),
-          ('Phone', profile['phone']),
           ('Emirate', profile['emirate_of_residence']),
           ('Joined', _date(profile['created_at'])),
           ('Consent version', profile['consent_version']),
