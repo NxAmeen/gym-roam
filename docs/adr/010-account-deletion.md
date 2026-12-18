@@ -9,6 +9,7 @@
 - Workout history is erased. It counts as health data and no payout depends on it.
 - The login system's own log keeps its entries, without the member's email or network address.
 - If renewal at Stripe is still on at that point, the server cancels it at once, with no refund. The Stripe reference waits on a private list, with no member id, until Stripe confirms. The app also tries to stop renewal when the member asks, but the server does not depend on it. See the payouts runbook, section 7.
+- The audit log never keeps Stripe customer, subscription or invoice ids, so they cannot outlive the account there. Changes to billing and membership periods are still logged without them.
 
 ## Why
 Deleting everything would make past partner payments impossible to check.
