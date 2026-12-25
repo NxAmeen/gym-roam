@@ -150,7 +150,7 @@ class _MyDataScreenState extends State<MyDataScreen> {
           ('Joined', _date(profile['created_at'])),
           ('Consent version', profile['consent_version']),
           ('Consent given', _date(profile['consented_at'])),
-          ('Deletion asked for', _date(profile['deletion_requested_at'])),
+          ('Deletion asked for', _date(profile['deletion_requested_at']) ?? 'No'),
         ])
           Text('$label: ${value ?? 'Not given'}'),
         ..._section(context, 'Memberships', data['memberships'], _membershipText,

@@ -50,6 +50,15 @@ void main() {
       expect(find.text('Valid for 59 s'), findsOneWidget);
     });
 
+    testWidgets('a screen reader hears the time left, not a bare number', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpMember(tester, FakeCheckInService());
+
+      expect(find.semantics.byLabel('Valid for 60 s'), findsOne);
+      expect(find.semantics.byValue(RegExp(r'^\d+%?$')), findsNothing);
+      semantics.dispose();
+    });
+
     testWidgets('replaces the code when it expires', (tester) async {
       final service = FakeCheckInService();
       await pumpMember(tester, service);
@@ -74,10 +83,10 @@ void main() {
       expect(service.issued, 7);
     });
 
-    testWidgets('explains a missing subscription', (tester) async {
+    testWidgets('explains a missing membership', (tester) async {
       await pumpMember(tester, FakeCheckInService(issueError: NoActiveSubscription()));
 
-      expect(find.text("You don't have an active subscription."), findsOneWidget);
+      expect(find.text("You don't have an active membership."), findsOneWidget);
     });
 
     testWidgets('explains that the current terms must be agreed first', (tester) async {
@@ -126,7 +135,7 @@ void main() {
       'invalid_code': 'Code not recognised.',
       'expired': 'Code has expired. Ask for a new one.',
       'already_used': 'Code was already used.',
-      'no_active_subscription': 'No active subscription.',
+      'no_active_subscription': 'No active membership.',
       'own_code': 'You cannot check yourself in.',
       'too_many_attempts': 'Too many wrong codes. Wait a minute.',
       'location_unavailable': 'This gym cannot admit members right now.',
