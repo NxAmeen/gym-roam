@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../load_failed.dart';
 import '../theme.dart';
 import 'history_screen.dart';
 import 'program_card.dart';
@@ -76,7 +77,12 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
           }
           final data = snapshot.data;
           if (data == null) {
-            return const Center(child: Text('Could not load workouts.'));
+            return LoadFailed(
+              'Could not load workouts.',
+              onRetry: () => setState(() {
+                _data = _load();
+              }),
+            );
           }
           final current = data.current;
           final card = current == null

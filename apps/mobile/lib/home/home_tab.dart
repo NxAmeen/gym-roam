@@ -54,10 +54,40 @@ class _HomeTabState extends State<HomeTab> {
 
   // A failure here only hides the staff button; the member can still check in.
   // Without a connection, the gyms remembered from last time are used.
-  late final Future<List<StaffLocation>> _staffLocations =
-      OfflineDesk(widget.checkInService)
-          .staffLocations()
-          .catchError((Object _) => const <StaffLocation>[]);
+  late final _desk = OfflineDesk(widget.checkInService);
+  late final Future<List<StaffLocation>> _staffLocations = _desk
+      .staffLocations()
+      .catchError((Object _) => const <StaffLocation>[]);
+
+  /// Visits saved at the desk without a connection and not sent yet.
+  int _unsent = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _sendSaved);
+    _sendSaved();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Sends visits the desk saved, when the app opens or comes back to the
+  /// front. A visit sent more than 24 hours late is not paid, so it must not
+  /// depend on someone opening the desk screen again.
+  Future<void> _sendSaved() async {
+    try {
+      if (await _desk.pendingCount() > 0) await _desk.send();
+      final unsent = await _desk.pendingCount();
+      if (mounted) setState(() => _unsent = unsent);
+    } catch (_) {
+      // Tried again next time. The desk screen shows any problem.
+    }
+  }
 
   Future<Progress?> _loadProgress() => widget.workoutService
       .loadProgress()
@@ -83,6 +113,7 @@ class _HomeTabState extends State<HomeTab> {
       _membership = _loadMembership();
       _myProgram = _loadMyProgram();
     });
+    await _sendSaved();
   }
 
   /// One tap to the workout to do now. A finished or paused program, or a
@@ -175,19 +206,40 @@ class _HomeTabState extends State<HomeTab> {
         if (locations.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.night,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () => _open(
-              StaffCheckInScreen(
-                checkInService: widget.checkInService,
-                locations: locations,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.night,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.qr_code_scanner),
+                onPressed: () => _open(
+                  StaffCheckInScreen(
+                    checkInService: widget.checkInService,
+                    locations: locations,
               ),
             ),
             label: const Text('Verify a member'),
+              ),
+              if (_unsent > 0) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: AppColors.tangerine),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${_unsent == 1 ? '1 visit' : '$_unsent visits'} not sent yet. '
+                        'Connect to the internet today, or the gym is not paid for '
+                        '${_unsent == 1 ? 'it' : 'them'}.',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
           ),
         );
       },

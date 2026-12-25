@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -70,24 +72,65 @@ class GymApp extends StatelessWidget {
     return MaterialApp(
       title: appName,
       theme: appTheme(),
-      home: StreamBuilder<bool>(
-        stream: authChanges,
-        initialData: initiallySignedIn,
-        builder: (context, snapshot) {
-          final signedIn = snapshot.data ?? false;
-          return signedIn
-              ? HomeScreen(
-                  authService: authService,
-                  gymService: gymService,
-                  checkInService: checkInService,
-                  membershipService: membershipService,
-                  workoutService: workoutService,
-                )
-              : SignInScreen(authService: authService);
-        },
+      home: _SignedInGate(
+        changes: authChanges,
+        initiallySignedIn: initiallySignedIn,
+        builder: (signedIn) => signedIn
+            ? HomeScreen(
+                authService: authService,
+                gymService: gymService,
+                checkInService: checkInService,
+                membershipService: membershipService,
+                workoutService: workoutService,
+              )
+            : SignInScreen(authService: authService),
       ),
     );
   }
+}
+
+/// Follows the signed-in state. When it ends while another screen is open (a
+/// new password on another device, or a deleted account), that screen closes
+/// too, so nothing personal stays on show.
+class _SignedInGate extends StatefulWidget {
+  const _SignedInGate({
+    required this.changes,
+    required this.initiallySignedIn,
+    required this.builder,
+  });
+
+  final Stream<bool> changes;
+  final bool initiallySignedIn;
+  final Widget Function(bool signedIn) builder;
+
+  @override
+  State<_SignedInGate> createState() => _SignedInGateState();
+}
+
+class _SignedInGateState extends State<_SignedInGate> {
+  late bool _signedIn = widget.initiallySignedIn;
+  late final StreamSubscription<bool> _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes = widget.changes.listen(_follow);
+  }
+
+  void _follow(bool signedIn) {
+    if (!mounted || signedIn == _signedIn) return;
+    if (!signedIn) Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _signedIn = signedIn);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_changes.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_signedIn);
 }
 
 /// Shown when the app was built without the Supabase settings.

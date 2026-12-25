@@ -3,7 +3,7 @@
 
 begin;
 
-select plan(34);
+select plan(36);
 
 -- A and C: active members. B: no membership. D: administrator.
 insert into auth.users (id, email) values
@@ -28,7 +28,7 @@ insert into public.workout_exercises (workout_id, position, name, sets, reps) va
 -- 1-3. Signed-out users get nothing.
 select ok(not has_any_column_privilege('anon', 'public.workouts', 'select'),
   'anon cannot read workouts');
-select ok(not has_function_privilege('anon', 'public.log_workout(uuid)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.log_workout(uuid, uuid)', 'execute'),
   'anon cannot log a workout');
 select ok(not has_function_privilege('anon', 'public.admin_add_workout(text, text, integer, text, text, jsonb)', 'execute'),
   'anon cannot add a workout');
@@ -64,6 +64,13 @@ select results_eq(
   'it appears in their history');
 select throws_ok($$select public.log_workout('d1000000-0000-0000-0000-000000000002')$$,
   'P0001', 'not_found', 'an unapproved workout cannot be logged');
+-- Sent again after a lost reply, with the same id. Undone afterwards.
+savepoint sent_again;
+select lives_ok($$select public.log_workout('d1000000-0000-0000-0000-000000000001', 'd3000000-0000-0000-0000-000000000001')
+  from generate_series(1, 2)$$, 'the same log can be sent twice');
+select is((select count(*)::int from public.my_workout_history()), 2,
+  'and is counted once, next to the earlier one');
+rollback to sent_again;
 
 -- 10-12. Members cannot write the tables directly.
 select throws_ok(

@@ -402,9 +402,10 @@ class FakeWorkoutService implements WorkoutService {
   final List<Workout> workouts;
   final List<Exercise> exercises;
   final List<WorkoutRecord> history;
-  final Object? loadError;
+  Object? loadError;
   final Object? logError;
   final List<String> logged = [];
+  final List<String> logIds = [];
 
   @override
   Future<bool> isMember() async {
@@ -419,7 +420,8 @@ class FakeWorkoutService implements WorkoutService {
   Future<List<Exercise>> loadExercises(String workoutId) async => exercises;
 
   @override
-  Future<void> logWorkout(String workoutId) async {
+  Future<void> logWorkout(String workoutId, {required String logId}) async {
+    logIds.add(logId);
     if (logError != null) throw logError!;
     logged.add(workoutId);
   }

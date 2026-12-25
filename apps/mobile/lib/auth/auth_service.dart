@@ -53,14 +53,27 @@ class ReportException implements Exception {
   final ReportProblem problem;
 }
 
+/// The server could not be reached, so nothing was wrong with what was typed.
+class AuthOffline implements Exception {}
+
+Future<T> _reachAuth<T>(Future<T> Function() request) async {
+  try {
+    return await request();
+  } on AuthRetryableFetchException {
+    throw AuthOffline();
+  }
+}
+
 /// What the screens need from the backend. Screens depend on this interface,
 /// so tests can replace it with a fake and never touch the network.
 abstract class AuthService {
+  /// Throws [AuthOffline] when the server could not be reached.
   Future<void> signIn({required String email, required String password});
 
   /// Creates an account. The database saves the name, Emirate and consent
   /// version into the member's own row. Returns true when the member is now
   /// signed in, and false when the server wants an email confirmation first.
+  /// Throws [AuthOffline] when the server could not be reached.
   Future<bool> signUp({
     required String email,
     required String password,
@@ -130,7 +143,9 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<void> signIn({required String email, required String password}) async {
-    await _client.auth.signInWithPassword(email: email, password: password);
+    await _reachAuth(
+      () => _client.auth.signInWithPassword(email: email, password: password),
+    );
   }
 
   @override
@@ -141,14 +156,16 @@ class SupabaseAuthService implements AuthService {
     required String? emirate,
     required String consentVersion,
   }) async {
-    final response = await _client.auth.signUp(
-      email: email,
-      password: password,
-      data: {
-        'full_name': ?fullName,
-        'emirate_of_residence': ?emirate,
-        'consent_version': consentVersion,
-      },
+    final response = await _reachAuth(
+      () => _client.auth.signUp(
+        email: email,
+        password: password,
+        data: {
+          'full_name': ?fullName,
+          'emirate_of_residence': ?emirate,
+          'consent_version': consentVersion,
+        },
+      ),
     );
     // No session: the project asks for an email confirmation first.
     return response.session != null;

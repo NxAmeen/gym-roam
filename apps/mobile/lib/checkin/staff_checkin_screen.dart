@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../new_id.dart';
 import 'checkin_service.dart';
 import 'offline_desk.dart';
 import 'qr_scan_screen.dart';
@@ -106,6 +107,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
   /// Keeps a code to send later. Only a server check shows "Admitted".
   Future<(_Outcome, String)> _saveForLater(
     String code,
+    String locationId,
     VerificationMethod method,
     DateTime seenAt,
     String attemptId,
@@ -117,7 +119,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
     try {
       await _desk.save(
         code: clean,
-        locationId: _locationId,
+        locationId: locationId,
         method: method,
         seenAt: seenAt,
         id: attemptId,
@@ -165,14 +167,16 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
 
     // Taken now: a request with no connection can take a while to give up.
     final seenAt = widget.now();
+    // Also kept: the gym may be changed on screen while the request waits.
+    final locationId = _locationId;
     // Sent with the online attempt and kept if it has to be saved.
-    final attemptId = newAttemptId();
+    final attemptId = newId();
     var outcome = _Outcome.refused;
     String message;
     try {
       final answer = await widget.checkInService.redeem(
         code: code,
-        locationId: _locationId,
+        locationId: locationId,
         method: method,
         attemptId: attemptId,
       );
@@ -182,7 +186,7 @@ class _StaffCheckInScreenState extends State<StaffCheckInScreen> {
           ? 'Admitted: ${answer.memberName ?? 'name not set'}'
           : _refusals[answer.result] ?? 'Not admitted.';
     } on NoConnection {
-      (outcome, message) = await _saveForLater(code, method, seenAt, attemptId);
+      (outcome, message) = await _saveForLater(code, locationId, method, seenAt, attemptId);
     } catch (_) {
       message = 'Could not check the code. Try again.';
     }
