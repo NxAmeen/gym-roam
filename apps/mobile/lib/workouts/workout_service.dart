@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../paging.dart';
+
 class Workout {
   const Workout({
     required this.id,
@@ -133,7 +135,9 @@ abstract class WorkoutService {
   Future<bool> isMember();
   Future<List<Workout>> loadWorkouts();
   Future<List<Exercise>> loadExercises(String workoutId);
-  Future<void> logWorkout(String workoutId);
+  /// Records a finished workout. Sending the same [logId] again, after a reply
+  /// was lost, does not count it twice.
+  Future<void> logWorkout(String workoutId, {required String logId});
   Future<List<WorkoutRecord>> loadHistory();
   Future<Progress> loadProgress();
   Future<List<Program>> loadPrograms();
@@ -188,14 +192,19 @@ class SupabaseWorkoutService implements WorkoutService {
   }
 
   @override
-  Future<void> logWorkout(String workoutId) =>
-      _client.rpc<void>('log_workout', params: {'p_workout': workoutId});
+  Future<void> logWorkout(String workoutId, {required String logId}) => _client.rpc<void>(
+        'log_workout',
+        params: {'p_workout': workoutId, 'p_log_id': logId},
+      );
 
   @override
   Future<List<WorkoutRecord>> loadHistory() async {
-    final rows = await _client.rpc<List<dynamic>>('my_workout_history');
+    final rows = await loadAllRows(
+      (from, to) async =>
+          await _client.rpc<dynamic>('my_workout_history').range(from, to) as List<dynamic>,
+    );
     return [
-      for (final row in rows.cast<Map<String, dynamic>>())
+      for (final row in rows)
         WorkoutRecord(
           title: row['title'] as String,
           completedAt: DateTime.parse(row['completed_at'] as String),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../load_failed.dart';
 import '../auth/auth_service.dart';
 import '../emirates.dart';
 import '../membership/membership_service.dart';
@@ -195,7 +196,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildBody(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_loadFailed) {
-      return const Center(child: Text('Could not load your profile.'));
+      return LoadFailed(
+        'Could not load your profile.',
+        onRetry: () {
+          setState(() {
+            _loading = true;
+            _loadFailed = false;
+          });
+          _load();
+        },
+      );
     }
     return ListView(
       padding: const EdgeInsets.all(24),

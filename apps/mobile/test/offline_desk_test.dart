@@ -255,4 +255,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sample Marina'), findsOneWidget);
   });
+
+  testWidgets('saves for the gym chosen when the code was checked', (tester) async {
+    final service = FakeCheckInService()..offline = true;
+    await tester.pumpWidget(MaterialApp(
+      home: StaffCheckInScreen(
+        checkInService: service,
+        locations: const [marina, StaffLocation(id: 'loc-2', name: 'Sample Creek')],
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // Someone changes the gym on screen while the request is waiting.
+    service.whileWaiting = () => tester
+        .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+        .onChanged!('loc-2');
+
+    await submit(tester, 'ABCDEFGH');
+    expect(find.text(saved), findsOneWidget);
+
+    service
+      ..whileWaiting = null
+      ..offline = false;
+    await sendNow(tester);
+    expect(service.sent.single.$1.locationId, 'loc-1');
+  });
+
+  testWidgets('home sends saved visits when the app comes back to the front', (tester) async {
+    final service = FakeCheckInService(locations: const [marina])..offline = true;
+    await pumpDesk(tester, service);
+    await submit(tester, 'ABCDEFGH');
+
+    // The gyms are remembered from an earlier visit with a connection.
+    SharedPreferences.setMockInitialValues({
+      'staff_gyms_staff-1': '[{"id":"loc-1","name":"Sample Marina"}]',
+      'offline_visits_staff-1':
+          (await SharedPreferences.getInstance()).getStringList('offline_visits_staff-1')!,
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: HomeScreen(
+        authService: FakeAuthService(profile: {'full_name': 'Staff S'}),
+        gymService: FakeGymService(),
+        checkInService: service,
+        membershipService: FakeMembershipService(),
+        workoutService: FakeWorkoutService(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 visit not sent yet.'), findsOneWidget);
+    expect(service.sent, isEmpty);
+
+    service.offline = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(service.sent.single.$1.code, 'ABCDEFGH');
+    expect(find.textContaining('not sent yet'), findsNothing);
+  });
 }

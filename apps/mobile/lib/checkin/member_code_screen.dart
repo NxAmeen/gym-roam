@@ -73,6 +73,7 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
   int _secondsTotal = 1;
   int _refreshes = 0;
   bool _loading = true;
+  late final AppLifecycleListener _lifecycle;
 
   // Shown on the pass. A failure leaves them off; the code matters most.
   String? _memberName;
@@ -81,6 +82,7 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onShow: _refreshAfterReturn);
     _fetch();
     _loadName();
     _loadPlan();
@@ -105,6 +107,7 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -153,6 +156,12 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
       _refreshes++;
       _fetch();
     }
+  }
+
+  /// The phone may stop the countdown while it is locked or in another app, so
+  /// the code on screen can be older than it says. A new one replaces it.
+  void _refreshAfterReturn() {
+    if (_showingCode) _askForNew();
   }
 
   void _askForNew() {

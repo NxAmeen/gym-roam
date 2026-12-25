@@ -35,6 +35,8 @@ single-use access token.
 - When the connection is back, the desk sends each save. The server checks the
   code as it was when the desk saw it: unused, within its 60 seconds, not the
   staff member's own, and a membership active at that time.
+- The app sends saved visits by itself when it opens or comes back to the
+  front, and the home screen warns while any are unsent (added 2026-12-25).
 - Only the gap between the seen time and the sent time is used, so a wrong
   phone clock does not matter.
 - Valid saves become normal visits at the seen time. Failed saves go to

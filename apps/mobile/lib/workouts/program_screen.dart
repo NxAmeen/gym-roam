@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../load_failed.dart';
 import '../theme.dart';
 import 'workout_detail_screen.dart';
 import 'workout_service.dart';
@@ -25,7 +26,9 @@ class ProgramScreen extends StatefulWidget {
 }
 
 class _ProgramScreenState extends State<ProgramScreen> {
-  late final Future<List<ProgramSlot>> _slots =
+  late Future<List<ProgramSlot>> _slots = _load();
+
+  Future<List<ProgramSlot>> _load() =>
       widget.workoutService.loadProgramWorkouts(widget.program.id);
 
   bool _busy = false;
@@ -92,7 +95,12 @@ class _ProgramScreenState extends State<ProgramScreen> {
           }
           final slots = snapshot.data;
           if (slots == null) {
-            return const Center(child: Text('Could not load this program.'));
+            return LoadFailed(
+              'Could not load this program.',
+              onRetry: () => setState(() {
+                _slots = _load();
+              }),
+            );
           }
           final weeks = {for (final slot in slots) slot.week}.toList()..sort();
           return ListView(
