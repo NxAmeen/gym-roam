@@ -24,6 +24,19 @@ Future<void> chooseEmirate(WidgetTester tester, String choice) async {
 }
 
 void main() {
+  testWidgets('a long list builds only the cards near the screen', (tester) async {
+    final gyms = [
+      for (var i = 0; i < 2000; i++)
+        Gym(name: 'Gym $i', emirate: 'Dubai', address: '$i Example Street'),
+    ];
+    await tester.pumpWidget(MaterialApp(home: GymsScreen(gymService: FakeGymService(gyms: gyms))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2000 gyms'), findsOneWidget);
+    expect(find.text('Gym 0'), findsOneWidget);
+    expect(find.text('Gym 1999', skipOffstage: false), findsNothing);
+  });
+
   testWidgets('lists gyms with their address and Emirate', (tester) async {
     await pumpGyms(tester, FakeGymService(gyms: [marina, corniche]));
 

@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-import { contentPolicy } from './src/policy';
+import { contentPolicy } from './src/policy.ts';
 
 /** Adds the content policy to the built page. The dev server needs inline scripts. */
 function pagePolicy(): Plugin {

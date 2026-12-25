@@ -315,6 +315,10 @@ export class NoAnswer extends Error {}
 export const noAnswerText =
   'No answer from the server. It may have been saved, so check before you try again.';
 
+/** The sign-in service could not be reached, so nothing was wrong with what was typed. */
+export const isOffline = (error: unknown) =>
+  (error as { name?: string })?.name === 'AuthRetryableFetchError';
+
 // Adding and editing a workout send the same values.
 const workoutArgs = (workout: NewWorkout) => ({
   p_title: workout.title,

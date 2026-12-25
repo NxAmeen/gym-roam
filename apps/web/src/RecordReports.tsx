@@ -105,7 +105,16 @@ export function RecordReports({ api }: { api: AdminApi }) {
 
   useEffect(load, [load]);
 
-  if (failed) return <p role="alert">Could not load record reports.</p>;
+  if (failed) {
+    return (
+      <>
+        <p role="alert">Could not load record reports.</p>
+        <button type="button" onClick={load}>
+          Try again
+        </button>
+      </>
+    );
+  }
   if (!reports) return <p>Loading…</p>;
 
   return (

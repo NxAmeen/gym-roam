@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { AdminApi, FlaggedVisit } from './api';
 import { uaeDateTime } from './dates';
@@ -21,14 +21,28 @@ export function Flagged({ api }: { api: AdminApi }) {
   const [visits, setVisits] = useState<FlaggedVisit[]>();
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api
       .listFlaggedVisits()
-      .then(setVisits)
+      .then((rows) => {
+        setVisits(rows);
+        setFailed(false);
+      })
       .catch(() => setFailed(true));
   }, [api]);
 
-  if (failed) return <p role="alert">Could not load flagged visits.</p>;
+  useEffect(load, [load]);
+
+  if (failed) {
+    return (
+      <>
+        <p role="alert">Could not load flagged visits.</p>
+        <button type="button" onClick={load}>
+          Try again
+        </button>
+      </>
+    );
+  }
   if (!visits) return <p>Loading…</p>;
 
   return (
