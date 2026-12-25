@@ -93,7 +93,8 @@ abstract class CheckInService {
   /// The signed-in account, used to keep each person's saved data apart.
   String get userId;
 
-  /// A new single-use code. Throws [NoActiveSubscription].
+  /// A new single-use code. Throws [NoActiveSubscription], [ConsentRequired],
+  /// [VisitLimitReached] or [NoConnection].
   Future<IssuedCode> issueCode();
 
   Future<RedeemResult> redeem({
@@ -111,9 +112,10 @@ abstract class CheckInService {
 }
 
 class SupabaseCheckInService implements CheckInService {
-  SupabaseCheckInService(this._client);
+  SupabaseCheckInService(this._client, {this._timeout = _requestTimeout});
 
   final SupabaseClient _client;
+  final Duration _timeout;
 
   @override
   String get userId => _client.auth.currentUser?.id ?? '';
@@ -122,7 +124,7 @@ class SupabaseCheckInService implements CheckInService {
   /// the server is passed on, so it is never mistaken for being offline.
   Future<T> _reach<T>(Future<T> Function() request) async {
     try {
-      return await request().timeout(_requestTimeout);
+      return await request().timeout(_timeout);
     } on PostgrestException catch (error) {
       // A gateway error means the database was not reached.
       if (const {'502', '503', '504'}.contains(error.code)) throw NoConnection();
@@ -142,7 +144,8 @@ class SupabaseCheckInService implements CheckInService {
     // than the server gives. This does not depend on the phone's clock.
     final elapsed = Stopwatch()..start();
     try {
-      final rows = await _client.rpc('issue_access_token') as List<dynamic>;
+      final rows = await _reach(() async => await _client.rpc('issue_access_token'))
+          as List<dynamic>;
       final row = rows.first as Map<String, dynamic>;
       return IssuedCode(row['code'] as String, codeLifetime - elapsed.elapsed);
     } on PostgrestException catch (error) {

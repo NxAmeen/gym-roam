@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Where the member's Stripe billing stands, as the server last heard.
@@ -71,9 +73,11 @@ abstract class MembershipService {
 }
 
 class SupabaseMembershipService implements MembershipService {
-  SupabaseMembershipService(this._client);
+  /// Longer than a check-in: the server has to reach Stripe first.
+  SupabaseMembershipService(this._client, {this._timeout = const Duration(seconds: 30)});
 
   final SupabaseClient _client;
+  final Duration _timeout;
 
   @override
   Future<Membership> load() async {
@@ -132,12 +136,14 @@ class SupabaseMembershipService implements MembershipService {
 
   Future<dynamic> _call(String function) async {
     try {
-      final response = await _client.functions.invoke(function);
+      final response = await _client.functions.invoke(function).timeout(_timeout);
       return response.data;
     } on FunctionException catch (e) {
       final details = e.details;
       final code = details is Map ? details['error'] : null;
       throw BillingException(code is String ? code : 'failed');
+    } on TimeoutException {
+      throw const BillingException('no_connection');
     }
   }
 }
