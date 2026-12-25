@@ -1,0 +1,53 @@
+name: App server tests
+
+# The member app's real server code against a fresh local Supabase stack.
+# Not a required check on main yet: the owner decides that in GitHub settings.
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  app-server-tests:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_EXPERIMENTAL_STACK: "1"
+      # The tests call the CLI installed below, not npx.
+      SUPABASE_CLI: supabase
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Start local stack
+        run: supabase start
+
+      - name: Reset local database and apply migrations
+        run: supabase db reset
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Install dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Run app server tests
+        working-directory: apps/mobile
+        run: flutter test test_server
+
+      - name: Stop local stack
+        if: always()
+        run: supabase stop

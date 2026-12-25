@@ -89,6 +89,7 @@ number; see "Gyms' share" below). The member makes 6 paid visits at Gym X and
   calculated. `settlement_correction_lines` records how much each month used.
 - A deduction never takes a month below zero. The rest waits for a later month.
   Additions come out of the platform's share, and deductions go back to it.
+  Additions are used first, then deductions, each oldest first.
 - A correction can be withdrawn until an approved month has used it. If
   corrections change after a draft was calculated, it must be calculated again
   before it can be approved.

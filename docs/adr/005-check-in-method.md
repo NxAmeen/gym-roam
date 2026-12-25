@@ -48,6 +48,12 @@ single-use access token.
   with the same id. It is counted once and not flagged. A copied code is a new
   attempt and is still flagged.
 
+## How long codes are kept (added 2026-12-25)
+
+- A nightly job clears codes two days after they end, and wrong-code attempts
+  after one day. The visit stays, and its unique token id still stops a second
+  visit from the same code.
+
 ## Not decided or not built
 
 - Member's phone without a connection: not built.

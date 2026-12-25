@@ -48,7 +48,7 @@ void main() {
     await openConfirmation(tester);
 
     expect(find.textContaining('10 days'), findsOneWidget);
-    expect(find.textContaining('subscription ends'), findsOneWidget);
+    expect(find.textContaining('membership ends'), findsOneWidget);
     expect(service.deletionRequests, 0);
   });
 

@@ -27,7 +27,13 @@
 4. A failed renewal adds no period, so access ends when the paid period ends.
 5. Cancelling stops the next charge. Access runs to the end of the period
    already paid.
-6. Refunds and disputes are handled by an administrator in Stripe's dashboard
+6. A member has one Stripe customer and should have one subscription. Joining
+   is refused while Stripe is already charging them, and opening a new payment
+   page closes any older one. A late message about an old subscription never
+   replaces a live one. If a second live one appears anyway, it is kept beside
+   the first (`member_billing.extra_subscription_ids`), so both are stopped when
+   the member leaves.
+7. Refunds and disputes are handled by an administrator in Stripe's dashboard
    for now, following `docs/runbooks/payouts.md`. A refunded period is not
    edited; see the runbook.
 
