@@ -12,7 +12,7 @@ const _refusals = {
   'invalid_code': 'Code not recognised.',
   'expired': 'Code has expired. Ask for a new one.',
   'already_used': 'Code was already used.',
-  'no_active_subscription': 'No active subscription.',
+  'no_active_subscription': 'No active membership.',
   'own_code': 'You cannot check yourself in.',
   'too_many_attempts': 'Too many wrong codes. Wait a minute.',
   'location_unavailable': 'This gym cannot admit members right now.',

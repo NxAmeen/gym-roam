@@ -55,13 +55,16 @@ class ProgramCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(status, style: const TextStyle(color: onCard, fontSize: 16)),
               const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: current.total == 0 ? 0 : current.done / current.total,
-                  minHeight: 8,
-                  color: AppColors.tangerine,
-                  backgroundColor: Colors.white24,
+              // The text below says the same; the bar alone reads as a bare number.
+              ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: current.total == 0 ? 0 : current.done / current.total,
+                    minHeight: 8,
+                    color: AppColors.tangerine,
+                    backgroundColor: Colors.white24,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

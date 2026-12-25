@@ -126,7 +126,7 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
       });
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     } on NoActiveSubscription {
-      _fail("You don't have an active subscription.");
+      _fail("You don't have an active membership.");
     } on ConsentRequired {
       _fail('Agree to the current terms first. Reopen the app to see them.');
     } on VisitLimitReached {
@@ -253,12 +253,15 @@ class _MemberCodeScreenState extends State<MemberCodeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LinearProgressIndicator(
-            value: _secondsLeft / _secondsTotal,
-            minHeight: 10,
-            borderRadius: BorderRadius.circular(5),
-            color: AppColors.tangerine,
-            backgroundColor: Colors.white24,
+          // The text below says the same; the bar alone reads as a bare number.
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: _secondsLeft / _secondsTotal,
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(5),
+              color: AppColors.tangerine,
+              backgroundColor: Colors.white24,
+            ),
           ),
           const SizedBox(height: 10),
           Text(
