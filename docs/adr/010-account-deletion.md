@@ -17,7 +17,7 @@ Deleting everything would make past partner payments impossible to check.
 ## Consequences
 - The remaining records still share a random member id. Someone with database access could group one unnamed person's visits.
 - `members` rows no longer disappear when a login is removed. A trigger erases their details instead.
-- The job runs at 22:15 UTC, so deletion happens up to a day after day 10.
+- The job runs at 22:15 UTC, so deletion happens up to a day after day 10. Each account is deleted on its own: one with a problem is tried again the next night and does not hold up the others.
 - Consent version and time stay on the erased row.
 
 ## Open, for legal counsel
