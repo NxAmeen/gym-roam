@@ -36,6 +36,8 @@ export interface MemberState {
   consentNeeded: boolean;
   billingStatus: BillingStatus | null;
   subscriptionId: string | null;
+  /** Other subscriptions still being charged. Normally none. */
+  extraSubscriptionIds: string[];
 }
 
 /** The database side. Backed by the billing_* functions (service role only). */
@@ -64,6 +66,10 @@ export interface StripeApi {
   }): Promise<{ url: string | null }>;
   createPortalSession(params: { customer: string; return_url: string }): Promise<{ url: string }>;
   updateSubscription(id: string, params: { cancel_at_period_end: boolean }): Promise<void>;
+  /** Whether Stripe is charging this customer now, even if no message has arrived yet. */
+  hasLiveSubscription(customer: string): Promise<boolean>;
+  /** Closes payment pages still open for this customer, so only the newest can be paid. */
+  expireOpenCheckouts(customer: string): Promise<void>;
 }
 
 /**
@@ -120,6 +126,20 @@ const idOf = (value: string | { id: string } | null | undefined) =>
 // Fils to dirhams, avoiding floating-point leftovers.
 const toAed = (fils: number) => Math.round(fils) / 100;
 
+/**
+ * Saves a status. After an account is erased, Stripe still reports that its
+ * subscription ended. We no longer know that customer and there is nothing to
+ * save, so that is not a failure. A live subscription of an unknown customer is.
+ */
+async function saveStatus(store: BillingStore, update: StatusUpdate) {
+  try {
+    await store.setStatus(update);
+  } catch (error) {
+    const unknown = (error as Error).message === 'unknown_customer';
+    if (!unknown || update.status !== 'canceled') throw error;
+  }
+}
+
 async function handleEvent(
   event: Stripe.Event,
   store: BillingStore,
@@ -168,7 +188,7 @@ async function handleEvent(
         latest = await subscriptions.retrieveSubscription(sent.id);
       } catch (error) {
         if (!isAlreadyGone(error)) throw error;
-        await store.setStatus({
+        await saveStatus(store, {
           customer: idOf(sent.customer)!,
           subscription: sent.id,
           status: 'canceled',
@@ -178,7 +198,7 @@ async function handleEvent(
         return;
       }
       const periodEnd = latest.items?.data?.[0]?.current_period_end;
-      await store.setStatus({
+      await saveStatus(store, {
         customer: idOf(latest.customer)!,
         subscription: latest.id,
         status: mapStatus(latest.status),
@@ -250,9 +270,18 @@ export function makeCheckoutHandler(deps: {
     // never arrive for a customer we do not know.
     let customer = await deps.store.customerFor(member);
     if (!customer) {
-      customer = (await deps.stripe.createCustomer({ metadata: { member_id: member } })).id;
-      await deps.store.link(member, customer, null);
+      const created = (await deps.stripe.createCustomer({ metadata: { member_id: member } })).id;
+      await deps.store.link(member, created, null);
+      // With two taps at once, the first customer saved is the one to use.
+      customer = (await deps.store.customerFor(member)) ?? created;
     }
+
+    // Paying twice would charge the member twice every month. Stripe knows of
+    // a payment before its message reaches us, and an older page may be open.
+    if (await deps.stripe.hasLiveSubscription(customer)) {
+      return json(409, { error: 'already_paying' });
+    }
+    await deps.stripe.expireOpenCheckouts(customer);
 
     const session = await deps.stripe.createCheckoutSession({
       mode: 'subscription',
@@ -292,10 +321,15 @@ export function makeCancelHandler(deps: { auth: Auth; store: BillingStore; strip
     const member = await deps.auth(request);
     if (!member) return json(401, { error: 'not_signed_in' });
     const state = await deps.store.memberState(member);
-    if (!state.subscriptionId || state.billingStatus === 'canceled') {
-      return json(200, { cancelled: false });
-    }
-    await deps.stripe.updateSubscription(state.subscriptionId, { cancel_at_period_end: true });
+    const live = [...state.extraSubscriptionIds];
+    if (state.subscriptionId && state.billingStatus !== 'canceled') live.unshift(state.subscriptionId);
+    if (live.length === 0) return json(200, { cancelled: false });
+    // Try every one, so a problem with the first does not leave the rest on.
+    const results = await Promise.allSettled(
+      live.map((id) => deps.stripe.updateSubscription(id, { cancel_at_period_end: true })),
+    );
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
     return json(200, { cancelled: true });
   };
 }

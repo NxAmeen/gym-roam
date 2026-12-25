@@ -9,6 +9,7 @@ import {
   type BillingStatus,
   type BillingStore,
   isAlreadyGone,
+  mapStatus,
   type StopStore,
   type StopStripe,
   type StripeApi,
@@ -130,16 +131,21 @@ export function supabaseStore(client: SupabaseClient): BillingStore {
       const billing = check(
         await client
           .from('member_billing')
-          .select('status, stripe_subscription_id')
+          .select('status, stripe_subscription_id, extra_subscription_ids')
           .eq('member_id', member)
           .maybeSingle(),
-      ) as { status: BillingStatus; stripe_subscription_id: string | null } | null;
+      ) as {
+        status: BillingStatus;
+        stripe_subscription_id: string | null;
+        extra_subscription_ids: string[];
+      } | null;
       return {
         // No profile, a deletion request or an erased account all count as closing.
         closing: !profile || profile.deletion_requested_at !== null || profile.deleted_at !== null,
         consentNeeded: !profile || !current || profile.consent_version !== current.version,
         billingStatus: billing?.status ?? null,
         subscriptionId: billing?.stripe_subscription_id ?? null,
+        extraSubscriptionIds: billing?.extra_subscription_ids ?? [],
       };
     },
   };
@@ -161,6 +167,15 @@ export function stripeApi(stripe: Stripe): StripeApi {
     },
     async updateSubscription(id, params) {
       await stripe.subscriptions.update(id, params);
+    },
+    async hasLiveSubscription(customer) {
+      // Without a status, Stripe lists every subscription not yet cancelled.
+      const { data } = await stripe.subscriptions.list({ customer, limit: 100 });
+      return data.some((item) => ['active', 'past_due'].includes(mapStatus(item.status)));
+    },
+    async expireOpenCheckouts(customer) {
+      const { data } = await stripe.checkout.sessions.list({ customer, status: 'open', limit: 100 });
+      for (const session of data) await stripe.checkout.sessions.expire(session.id);
     },
   };
 }

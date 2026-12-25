@@ -217,6 +217,20 @@ when something is waiting, the database calls the `stop-erased-billing`
 function. It cancels each subscription at Stripe at once, with no refund, and
 marks it done. A failed try stays on the list and is tried again an hour later.
 
+If the member was paying twice, both subscriptions are put on the list. After
+the erase, Stripe's own "cancelled" message is accepted quietly. A *payment*
+from an erased member still shows as failed in Stripe's webhook list: look into
+it, because money was taken from someone we can no longer find.
+
+To see whether any current member is paying twice (normally none):
+
+```sql
+select count(*) from public.member_billing where cardinality(extra_subscription_ids) > 0;
+```
+
+If there is one, tell the platform owner. The owner cancels the extra one in
+Stripe and decides on a refund (section 6).
+
 Nothing is needed day to day. Check it on the dashboard under **Billing**: it
 lists waiting cancellations, those finished in the last 30 days, and the latest
 Stripe events. One waiting more than two hours shows as "Stuck", and the menu

@@ -1,0 +1,48 @@
+name: Functions server tests
+
+# The real payment handlers against a fresh local Supabase stack. Stripe is a
+# fake: no Stripe key and no calls to Stripe.
+# Not a required check on main yet: the owner decides that in GitHub settings.
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  functions-server-tests:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_EXPERIMENTAL_STACK: "1"
+      # The tests call the CLI installed below, not npx.
+      SUPABASE_CLI: supabase
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Start local stack
+        run: supabase start
+
+      - name: Reset local database and apply migrations
+        run: supabase db reset
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.8
+
+      - name: Run the tests
+        working-directory: supabase/functions
+        run: deno task test:server
+
+      - name: Stop local stack
+        if: always()
+        run: supabase stop

@@ -37,7 +37,7 @@ class FakeStore implements BillingStore {
   periods: PaidPeriod[] = [];
   statuses: StatusUpdate[] = [];
   customers = new Map<string, string>();
-  state: MemberState = { closing: false, consentNeeded: false, billingStatus: null, subscriptionId: null };
+  state: MemberState = { closing: false, consentNeeded: false, billingStatus: null, subscriptionId: null, extraSubscriptionIds: [] };
   priceId: string | null = 'price_1';
   fail = false;
 
@@ -93,8 +93,18 @@ class FakeStripe implements StripeApi {
     this.portals.push(params);
     return Promise.resolve({ url: 'https://billing.stripe.test/p/1' });
   }
+  live = false;
+  expired: string[] = [];
+
   updateSubscription(id: string, params: Record<string, unknown>) {
     this.updates.push([id, params]);
+    return id === 'sub_broken' ? Promise.reject(new Error('stripe down')) : Promise.resolve();
+  }
+  hasLiveSubscription() {
+    return Promise.resolve(this.live);
+  }
+  expireOpenCheckouts(customer: string) {
+    this.expired.push(customer);
     return Promise.resolve();
   }
 }
@@ -392,7 +402,7 @@ Deno.test('checkout: a signed-out caller is refused', async () => {
 
 Deno.test('checkout: a member already paying is refused', async () => {
   const store = new FakeStore();
-  store.state = { closing: false, consentNeeded: false, billingStatus: 'active', subscriptionId: 'sub_1' };
+  store.state = { closing: false, consentNeeded: false, billingStatus: 'active', subscriptionId: 'sub_1', extraSubscriptionIds: [] };
   const stripe = new FakeStripe();
   const handle = makeCheckoutHandler({ auth: signedIn, store, stripe, returnUrl });
   const response = await handle(post('create-checkout-session'));
@@ -403,7 +413,7 @@ Deno.test('checkout: a member already paying is refused', async () => {
 
 Deno.test('checkout: a member who has not agreed to the current consent cannot join', async () => {
   const store = new FakeStore();
-  store.state = { closing: false, consentNeeded: true, billingStatus: null, subscriptionId: null };
+  store.state = { closing: false, consentNeeded: true, billingStatus: null, subscriptionId: null, extraSubscriptionIds: [] };
   const stripe = new FakeStripe();
   const handle = makeCheckoutHandler({ auth: signedIn, store, stripe, returnUrl });
   const response = await handle(post('create-checkout-session'));
@@ -415,7 +425,7 @@ Deno.test('checkout: a member who has not agreed to the current consent cannot j
 
 Deno.test('checkout: an account being deleted cannot join', async () => {
   const store = new FakeStore();
-  store.state = { closing: true, consentNeeded: false, billingStatus: null, subscriptionId: null };
+  store.state = { closing: true, consentNeeded: false, billingStatus: null, subscriptionId: null, extraSubscriptionIds: [] };
   const handle = makeCheckoutHandler({ auth: signedIn, store, stripe: new FakeStripe(), returnUrl });
   assert.equal((await handle(post('create-checkout-session'))).status, 403);
 });
@@ -501,12 +511,27 @@ Deno.test('cancel: with no subscription there is nothing to stop', async () => {
 
 Deno.test('cancel: the subscription stops at the end of the paid period', async () => {
   const store = new FakeStore();
-  store.state = { closing: true, consentNeeded: false, billingStatus: 'active', subscriptionId: 'sub_1' };
+  store.state = { closing: true, consentNeeded: false, billingStatus: 'active', subscriptionId: 'sub_1', extraSubscriptionIds: [] };
   const stripe = new FakeStripe();
   const handle = makeCancelHandler({ auth: signedIn, store, stripe });
   const response = await handle(post('cancel-billing'));
   assert.deepEqual(await response.json(), { cancelled: true });
   assert.deepEqual(stripe.updates, [['sub_1', { cancel_at_period_end: true }]]);
+});
+
+Deno.test('cancel: one that fails does not leave the others on, and is reported', async () => {
+  const store = new FakeStore();
+  store.state = {
+    closing: true,
+    consentNeeded: false,
+    billingStatus: 'active',
+    subscriptionId: 'sub_broken',
+    extraSubscriptionIds: ['sub_2'],
+  };
+  const stripe = new FakeStripe();
+  const handle = makeCancelHandler({ auth: signedIn, store, stripe });
+  await assert.rejects(handle(post('cancel-billing')), /stripe down/);
+  assert.deepEqual(stripe.updates.map(([id]) => id), ['sub_broken', 'sub_2']);
 });
 
 // -------------------------------------------------------------------- stop
