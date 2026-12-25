@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 
 import type { AdminApi, SecondStep, Setup } from './api';
+import { isOffline } from './api';
 import { Field } from './Field';
 
 /** Asks for the code from an authenticator app, setting one up first if needed. */
@@ -35,8 +36,12 @@ export function TwoStep({
     try {
       await api.verifyCode(factorId!, code.replace(/\s/g, ''));
       await onDone();
-    } catch {
-      setProblem('That code did not work. Check the app and try again.');
+    } catch (error) {
+      setProblem(
+        isOffline(error)
+          ? 'No connection. Try again.'
+          : 'That code did not work. Check the app and try again.',
+      );
     }
   };
 

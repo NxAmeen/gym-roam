@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, FlaggedVisit } from './api';
 import { App } from './App';
+import { Flagged } from './Flagged';
 
 afterEach(cleanup);
 
@@ -146,5 +147,22 @@ describe('flagged visits', () => {
     await screen.findByRole('heading', { name: 'Your gym visits' });
     expect(screen.queryByRole('button', { name: 'Flagged visits' })).toBeNull();
     expect(api.listFlaggedVisits).not.toHaveBeenCalled();
+  });
+
+  it('can try a failed load again', async () => {
+    let up = false;
+    const api = {
+      listFlaggedVisits: vi.fn(async () => {
+        if (!up) throw new Error('down');
+        return [];
+      }),
+    } as unknown as AdminApi;
+    render(<Flagged api={api} />);
+    await screen.findByText('Could not load flagged visits.');
+
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await screen.findByText('No flagged visits.');
   });
 });

@@ -151,6 +151,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _emirate,
+                // Without this a long name runs off a narrow phone.
+                isExpanded: true,
                 decoration:
                     const InputDecoration(labelText: 'Emirate (optional)'),
                 items: [

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { AdminApi, BillingStop, PaymentEvent } from './api';
 import { uaeDateTime } from './dates';
@@ -31,14 +31,21 @@ export function Billing({ api }: { api: AdminApi }) {
   const [stops, setStops] = useState<Loaded<BillingStop>>();
   const [events, setEvents] = useState<Loaded<PaymentEvent>>();
 
-  useEffect(() => {
+  const loadBoth = useCallback(() => {
     load(() => api.listBillingStops(), setStops);
     load(() => api.listPaymentEvents(), setEvents);
   }, [api]);
 
+  useEffect(loadBoth, [loadBoth]);
+
   return (
     <section aria-label="Billing">
       <h2>Billing</h2>
+      {(stops === 'failed' || events === 'failed') && (
+        <button type="button" onClick={loadBoth}>
+          Try again
+        </button>
+      )}
 
       <h3>Cancellations for deleted accounts</h3>
       <p>

@@ -211,6 +211,16 @@ textarea {
   background: #fff;
 }
 
+/* A long workout title must not push the page wider than a phone. */
+form,
+fieldset {
+  min-width: 0;
+}
+
+select {
+  max-width: 100%;
+}
+
 input:focus,
 select:focus,
 textarea:focus {

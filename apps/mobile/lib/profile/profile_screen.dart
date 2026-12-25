@@ -220,6 +220,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: _emirate,
+          // Without this a long name runs off a narrow phone.
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Emirate'),
           items: [
             for (final emirate in emirates)

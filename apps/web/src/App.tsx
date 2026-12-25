@@ -9,7 +9,7 @@ import type {
   Partner,
   SecondStep,
 } from './api';
-import { NoAnswer, noAnswerText } from './api';
+import { isOffline, NoAnswer, noAnswerText } from './api';
 import { Field } from './Field';
 import { Billing, isStuck } from './Billing';
 import { Flagged } from './Flagged';
@@ -217,10 +217,6 @@ function AdminMenu({
     </nav>
   );
 }
-
-/** The server could not be reached, so nothing was wrong with what was typed. */
-const isOffline = (error: unknown) =>
-  (error as { name?: string })?.name === 'AuthRetryableFetchError';
 
 function SignIn({ api, onSignedIn }: { api: AdminApi; onSignedIn: () => Promise<void> }) {
   const [email, setEmail] = useState('');

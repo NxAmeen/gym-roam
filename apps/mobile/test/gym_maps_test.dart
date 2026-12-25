@@ -81,6 +81,9 @@ void main() {
     testWidgets('each gym has one, and it opens that gym', (tester) async {
       final opener = RecordingOpener();
       await pumpGyms(tester, [marina, corniche], opener);
+      // Tall enough for both cards: the list builds only what is near the screen.
+      tester.view.physicalSize = const Size(360, 1600);
+      await tester.pumpAndSettle();
 
       expect(find.widgetWithText(TextButton, 'Open in Maps'), findsNWidgets(2));
 

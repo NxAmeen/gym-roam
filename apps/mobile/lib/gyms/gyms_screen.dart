@@ -59,68 +59,81 @@ class _GymsScreenState extends State<GymsScreen> {
   Widget _message(Widget child) =>
       Padding(padding: const EdgeInsets.all(32), child: Center(child: child));
 
+  Widget _header() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'One pass, seven Emirates',
+          style: TextStyle(
+            fontFamily: condensedFont,
+            fontWeight: FontWeight.w700,
+            fontSize: 44,
+            height: 1,
+            color: AppColors.night,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [for (final option in [_all, ...emirates]) _chip(option)],
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  /// What shows under the heading while there is no list of gyms.
+  Widget? _status(AsyncSnapshot<List<Gym>> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return _message(const CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return _message(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load gyms.'),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: _reload, child: const Text('Try again')),
+          ],
+        ),
+      );
+    }
+    if (snapshot.data?.isEmpty ?? true) return _message(const Text('No gyms here yet.'));
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        children: [
-          const Text(
-            'One pass, seven Emirates',
-            style: TextStyle(
-              fontFamily: condensedFont,
-              fontWeight: FontWeight.w700,
-              fontSize: 44,
-              height: 1,
-              color: AppColors.night,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [for (final option in [_all, ...emirates]) _chip(option)],
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<List<Gym>>(
-            future: _gyms,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return _message(const CircularProgressIndicator());
+      body: FutureBuilder<List<Gym>>(
+        future: _gyms,
+        builder: (context, snapshot) {
+          final status = _status(snapshot);
+          final gyms = status == null ? snapshot.data! : const <Gym>[];
+          // Cards are built as they scroll into view: there can be thousands.
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            itemCount: 2 + gyms.length,
+            itemBuilder: (context, index) {
+              if (index == 0) return _header();
+              if (index == 1) {
+                return status ??
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        gyms.length == 1 ? '1 gym' : '${gyms.length} gyms',
+                        style: const TextStyle(color: AppColors.muted),
+                      ),
+                    );
               }
-              if (snapshot.hasError) {
-                return _message(
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Could not load gyms.'),
-                      const SizedBox(height: 12),
-                      OutlinedButton(onPressed: _reload, child: const Text('Try again')),
-                    ],
-                  ),
-                );
-              }
-              final gyms = snapshot.data ?? const <Gym>[];
-              if (gyms.isEmpty) {
-                return _message(const Text('No gyms here yet.'));
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      gyms.length == 1 ? '1 gym' : '${gyms.length} gyms',
-                      style: const TextStyle(color: AppColors.muted),
-                    ),
-                  ),
-                  for (final gym in gyms) _GymCard(gym: gym, linkOpener: widget.linkOpener),
-                ],
-              );
+              return _GymCard(gym: gyms[index - 2], linkOpener: widget.linkOpener);
             },
-          ),
-        ],
+          );
+        },
       ),
     );
   }
