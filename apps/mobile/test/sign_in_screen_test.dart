@@ -1,3 +1,4 @@
+import 'package:gym_mobile/auth/auth_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_mobile/auth/forgot_password_screen.dart';
 import 'package:gym_mobile/auth/sign_in_screen.dart';
@@ -74,5 +75,35 @@ void main() {
 
     expect(find.byType(ForgotPasswordScreen), findsOneWidget);
     expect(find.text('member@example.test'), findsOneWidget);
+  });
+
+  testWidgets('says when there is no connection, not that the password is wrong', (tester) async {
+    await pumpScreen(tester, FakeAuthService(signInError: AuthOffline()));
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'a@example.test');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No connection. Try again.'), findsOneWidget);
+    expect(find.textContaining('Check your email and password'), findsNothing);
+  });
+
+  testWidgets('every button stays in reach on a small phone with large text', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 480)
+      ..devicePixelRatio = 1
+      // The space the keyboard takes.
+      ..viewInsets = const FakeViewPadding(bottom: 220);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpScreen(tester, FakeAuthService());
+    // An overflow would fail the test by itself.
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ForgotPasswordScreen), findsOneWidget);
   });
 }

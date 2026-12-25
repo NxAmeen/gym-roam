@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../load_failed.dart';
+import '../new_id.dart';
 import 'workout_service.dart';
 
 /// One workout: its exercises and the button to record it.
@@ -18,8 +20,12 @@ class WorkoutDetailScreen extends StatefulWidget {
 }
 
 class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
-  late final Future<List<Exercise>> _exercises = widget.workoutService
-      .loadExercises(widget.workout.id);
+  late Future<List<Exercise>> _exercises = _load();
+
+  Future<List<Exercise>> _load() => widget.workoutService.loadExercises(widget.workout.id);
+
+  /// The same for every try on this screen, so a lost reply is not logged twice.
+  final _logId = newId();
 
   bool _saving = false;
   bool _saved = false;
@@ -28,7 +34,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     // Set before waiting, so a second tap cannot log it twice.
     setState(() => _saving = true);
     try {
-      await widget.workoutService.logWorkout(widget.workout.id);
+      await widget.workoutService.logWorkout(widget.workout.id, logId: _logId);
       if (mounted) setState(() => _saved = true);
     } catch (_) {
       if (!mounted) return;
@@ -52,7 +58,12 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
           }
           final exercises = snapshot.data;
           if (exercises == null) {
-            return const Center(child: Text('Could not load this workout.'));
+            return LoadFailed(
+              'Could not load this workout.',
+              onRetry: () => setState(() {
+                _exercises = _load();
+              }),
+            );
           }
           return ListView(
             padding: const EdgeInsets.all(16),

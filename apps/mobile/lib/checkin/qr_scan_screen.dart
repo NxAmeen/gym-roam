@@ -28,7 +28,9 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   void _onDetect(BarcodeCapture capture) {
     // The camera reports the same code many times; act on the first only.
-    if (_done) return;
+    // After going back the camera runs on for a moment: a code seen then would
+    // close the screen underneath as well.
+    if (_done || ModalRoute.of(context)?.isCurrent != true) return;
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue;
       if (value != null && value.isNotEmpty) {

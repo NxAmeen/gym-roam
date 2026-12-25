@@ -77,6 +77,17 @@ void main() {
     expect(find.textContaining('boom'), findsNothing);
   });
 
+  testWidgets('a failed load can be tried again', (tester) async {
+    final service = FakeWorkoutService(loadError: Exception('boom'), workouts: [starter]);
+    await openWorkouts(tester, service);
+
+    service.loadError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(starter.title), findsOneWidget);
+  });
+
   testWidgets('a workout shows its exercises and the safety notice', (tester) async {
     await openStarter(
       tester,
@@ -117,6 +128,11 @@ void main() {
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNotNull,
     );
+
+    // The same id again: the first try may have been saved with its reply lost.
+    await tapVisible(tester, 'Mark as done');
+    expect(service.logIds, hasLength(2));
+    expect(service.logIds.toSet(), hasLength(1));
   });
 
   testWidgets('history lists what was done', (tester) async {

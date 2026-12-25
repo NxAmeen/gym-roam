@@ -201,4 +201,27 @@ void main() {
       expect(find.text('Member code'), findsOneWidget);
     });
   });
+
+  testWidgets('a code on screen is replaced after the phone was locked', (tester) async {
+    final service = FakeCheckInService();
+    await pumpMember(tester, service);
+    expect(find.text('ABCD EFG1'), findsOneWidget);
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump();
+
+    expect(service.issued, 2);
+    expect(find.text('ABCD EFG2'), findsOneWidget);
+    expect(find.text('Valid for 60 s'), findsOneWidget);
+  });
 }

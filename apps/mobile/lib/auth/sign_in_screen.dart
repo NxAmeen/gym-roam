@@ -38,6 +38,8 @@ class _SignInScreenState extends State<SignInScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
+    } on AuthOffline {
+      if (mounted) setState(() => _error = 'No connection. Try again.');
     } catch (_) {
       // Keep the message generic. Do not reveal whether the email exists.
       if (mounted) {
@@ -52,7 +54,8 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Sign in')),
-      body: Padding(
+      // Scrolls, so the buttons stay in reach above the keyboard.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,

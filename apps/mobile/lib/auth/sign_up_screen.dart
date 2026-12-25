@@ -60,6 +60,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
           _needsConfirmation = true;
         });
       }
+    } on AuthOffline {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'No connection. Try again.';
+        });
+      }
     } catch (_) {
       // Keep the message generic. Do not show the server's error.
       if (mounted) {

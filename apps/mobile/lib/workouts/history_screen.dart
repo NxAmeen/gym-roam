@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../format.dart';
+import '../load_failed.dart';
 import 'workout_service.dart';
 
 /// What the person has marked as done, newest first.
@@ -14,11 +15,12 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  late final Future<List<WorkoutRecord>> _history = widget.workoutService
-      .loadHistory();
+  late Future<List<WorkoutRecord>> _history = widget.workoutService.loadHistory();
 
   // A failure only hides the figures; the list still shows.
-  late final Future<Progress?> _progress = widget.workoutService
+  late Future<Progress?> _progress = _loadProgress();
+
+  Future<Progress?> _loadProgress() => widget.workoutService
       .loadProgress()
       .then<Progress?>((progress) => progress)
       .catchError((Object _) => null);
@@ -74,7 +76,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
           }
           final history = snapshot.data;
           if (history == null) {
-            return const Center(child: Text('Could not load your history.'));
+            return LoadFailed(
+              'Could not load your history.',
+              onRetry: () => setState(() {
+                _history = widget.workoutService.loadHistory();
+                _progress = _loadProgress();
+              }),
+            );
           }
           return ListView(
             children: [

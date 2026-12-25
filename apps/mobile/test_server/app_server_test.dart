@@ -13,6 +13,7 @@ import 'package:gym_mobile/checkin/checkin_service.dart';
 import 'package:gym_mobile/checkin/offline_desk.dart';
 import 'package:gym_mobile/gyms/gym_service.dart';
 import 'package:gym_mobile/membership/membership_service.dart';
+import 'package:gym_mobile/new_id.dart';
 import 'package:gym_mobile/workouts/workout_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,14 +41,14 @@ class Person {
 
 void main() {
   // Names differ on every run, so the tests need no database reset.
-  final run = newAttemptId().substring(0, 8);
+  final run = newId().substring(0, 8);
   final random = Random.secure();
   final password = List.generate(20, (_) => random.nextInt(36).toRadixString(36)).join();
-  final gym = newAttemptId();
-  final hiddenGym = newAttemptId();
-  final workout = newAttemptId();
-  final pendingWorkout = newAttemptId();
-  final program = newAttemptId();
+  final gym = newId();
+  final hiddenGym = newId();
+  final workout = newId();
+  final pendingWorkout = newId();
+  final program = newId();
 
   late LocalServer server;
   late Person member; // paying, unlimited visits
@@ -75,7 +76,7 @@ void main() {
         code: code ?? (await who.checkIn.issueCode()).code,
         locationId: gym,
         method: VerificationMethod.shortCode,
-        attemptId: attempt ?? newAttemptId(),
+        attemptId: attempt ?? newId(),
       );
 
   setUpAll(() async {
@@ -198,6 +199,23 @@ end \$\$;
   });
 
   group('gyms', () {
+    test('more gyms than one answer holds are all listed', () async {
+      // The server cuts an answer at 1,000 rows without saying so. One name
+      // for all, so the order must not depend on the name alone.
+      await localSql('''
+insert into public.gym_locations (id, partner_id, name, emirate, address, status)
+select gen_random_uuid(), partner_id, 'Many $run', 'Fujairah', 'Street ' || g, 'approved'
+from public.gym_locations, generate_series(1, 1005) g where id = '$gym';
+''');
+      final many = (await member.gyms.loadGyms(emirate: 'Fujairah'))
+          .where((listed) => listed.name == 'Many $run');
+      expect({for (final listed in many) listed.address}, hasLength(1005));
+      // Hidden again, so other runs and the app are not filled with them.
+      await localSql(
+        "update public.gym_locations set status = 'suspended' where name = 'Many $run';",
+      );
+    });
+
     test('a member sees approved gyms only, by Emirate', () async {
       final names = [for (final g in await member.gyms.loadGyms(emirate: 'Fujairah')) g.name];
       expect(names, contains('App Branch $run'));
@@ -254,7 +272,7 @@ end \$\$;
     test('a lost reply sent again does not count twice', () async {
       final before = (await member.auth.myData())['visits'] as List;
       final code = (await member.checkIn.issueCode()).code;
-      final attempt = newAttemptId();
+      final attempt = newId();
       expect((await showCode(member, code: code, attempt: attempt)).result, 'admitted');
       expect((await showCode(member, code: code, attempt: attempt)).result, 'admitted');
       final after = (await member.auth.myData())['visits'] as List;
@@ -270,7 +288,7 @@ end \$\$;
         code: (await member.checkIn.issueCode()).code,
         locationId: gym,
         method: VerificationMethod.qr,
-        attemptId: newAttemptId(),
+        attemptId: newId(),
       );
       expect(answer.result, 'not_staff');
     });
@@ -301,7 +319,7 @@ end \$\$;
           for (final d in [desk, desk2])
             d.checkIn.redeemOffline(
               PendingVisit(
-                id: newAttemptId(),
+                id: newId(),
                 code: code,
                 locationId: gym,
                 method: VerificationMethod.qr,
@@ -319,7 +337,7 @@ end \$\$;
       // the other desk just as the first one sends what it saved.
       final old = await limited.checkIn.issueCode();
       final saved = PendingVisit(
-        id: newAttemptId(),
+        id: newId(),
         code: old.code,
         locationId: gym,
         method: VerificationMethod.qr,
@@ -338,7 +356,7 @@ end \$\$;
 
     test('a new code asked for during a desk check does not break either', () async {
       final code = (await member.checkIn.issueCode()).code;
-      final marker = newAttemptId();
+      final marker = newId();
       // The desk's check, slowed down: it holds the code while the phone asks.
       final deskCheck = localSql('''
 do \$\$
@@ -375,7 +393,7 @@ end \$\$;
       final before = (await member.auth.myData())['visits'] as List;
       final code = (await member.checkIn.issueCode()).code;
       final saved = OfflineDesk(desk.checkIn);
-      final id = newAttemptId();
+      final id = newId();
       final seenAt = DateTime.now();
       await saved.save(
         code: code,
@@ -413,7 +431,7 @@ end \$\$;
         locationId: gym,
         method: VerificationMethod.shortCode,
         seenAt: DateTime.now(),
-        id: newAttemptId(),
+        id: newId(),
       );
       final summary = await saved.send();
       expect((summary.sent, summary.flagged), (1, 1));
@@ -434,7 +452,7 @@ end \$\$;
       expect(await visitor.workouts.isMember(), isFalse);
       expect(await visitor.workouts.loadWorkouts(), isEmpty);
       await expectLater(
-        visitor.workouts.logWorkout(workout),
+        visitor.workouts.logWorkout(workout, logId: newId()),
         throwsA(isA<PostgrestException>()),
       );
     });
@@ -450,7 +468,10 @@ end \$\$;
       await member.workouts.startProgram(program);
       expect((await member.workouts.loadMyProgram())!.done, 0);
       final before = await member.workouts.loadProgress();
-      await member.workouts.logWorkout(workout);
+      // Sent twice, as after a lost reply. It must count once.
+      final logId = newId();
+      await member.workouts.logWorkout(workout, logId: logId);
+      await member.workouts.logWorkout(workout, logId: logId);
 
       final mine = (await member.workouts.loadMyProgram())!;
       expect((mine.done, mine.total, mine.nextWeek, mine.finished), (1, 2, 1, false));

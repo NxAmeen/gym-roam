@@ -1,3 +1,4 @@
+import 'package:gym_mobile/auth/auth_service.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -159,5 +160,21 @@ void main() {
         throwsA(isA<BillingException>().having((e) => e.code, 'code', 'failed')),
       );
     });
+  });
+
+  test('signing in without a server is told apart from a wrong password', () async {
+    final auth = SupabaseAuthService(client);
+    status = 400;
+    body = {'code': 'invalid_credentials', 'msg': 'Invalid login credentials'};
+    await expectLater(
+      auth.signIn(email: 'a@example.test', password: 'x'),
+      throwsA(isNot(isA<AuthOffline>())),
+    );
+
+    await server.close(force: true);
+    await expectLater(
+      auth.signIn(email: 'a@example.test', password: 'x'),
+      throwsA(isA<AuthOffline>()),
+    );
   });
 }

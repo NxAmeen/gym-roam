@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../format.dart';
+import '../load_failed.dart';
 import '../link_opener.dart';
 import '../theme.dart';
 import 'membership_service.dart';
@@ -106,7 +107,12 @@ class _MembershipScreenState extends State<MembershipScreen> with WidgetsBinding
           }
           final membership = snapshot.data;
           if (membership == null) {
-            return const Center(child: Text('Could not load your membership.'));
+            return LoadFailed(
+              'Could not load your membership.',
+              onRetry: () => setState(() {
+                _membership = widget.membershipService.load();
+              }),
+            );
           }
           return _details(context, membership);
         },
