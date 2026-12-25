@@ -11,7 +11,12 @@ export async function signInWithNewAuthenticator(
   email: string,
   role: 'admin' | 'owner' = 'admin',
 ) {
-  await page.goto('/');
+  // Opened again if the page did not load: on a CI machine the network can
+  // change for a moment, and the browser then drops a file.
+  await expect(async () => {
+    await page.goto('/');
+    await expect(page.getByLabel('Email')).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 20_000 });
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!);
   await page.getByRole('button', { name: 'Sign in' }).click();
