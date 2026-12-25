@@ -124,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text('Delete your account?'),
         content: const Text(
           'Your account is deleted after 10 days, and you can cancel before then. '
-          'After that it cannot be undone. Your subscription ends, and your name '
+          'After that it cannot be undone. Your membership ends, and your name '
           'and contact details are erased. Visit records are kept without them.',
         ),
         actions: [

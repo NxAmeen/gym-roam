@@ -53,6 +53,7 @@ void main() {
 
     expect(find.text('Name: Member A'), findsOneWidget);
     expect(find.text('Email: a@example.test'), findsOneWidget);
+    expect(find.text('Deletion asked for: No'), findsOneWidget);
     // No phone number is held, so none is listed.
     expect(find.textContaining('Phone'), findsNothing);
     expect(find.text('Monthly, AED 300.00'), findsOneWidget);

@@ -22,6 +22,11 @@ Future<void> main() async {
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
+    // On a stalled connection, a screen shows its error instead of waiting.
+    postgrestOptions: const PostgrestClientOptions(
+      requestTimeout: Duration(seconds: 15),
+      retryCount: 1,
+    ),
   );
   final client = Supabase.instance.client;
   runApp(GymApp(
