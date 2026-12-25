@@ -176,4 +176,14 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a screen reader hears the program card without a bare number', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openHome(tester, workouts(current: progressAt(1)));
+    await tester.pumpAndSettle();
+
+    expect(find.semantics.byLabel(RegExp('1 of 12 done')), findsOne);
+    expect(find.semantics.byValue(RegExp(r'^\d+%?$')), findsNothing);
+    semantics.dispose();
+  });
 }
