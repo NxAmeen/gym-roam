@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, Correction, Partner, SettlementRun } from './api';
+import { NoAnswer, noAnswerText } from './api';
 import { Settlements } from './Settlements';
 import { isLtr, wholeText } from './test-text';
 
@@ -192,5 +193,46 @@ describe('corrections', () => {
     expect(screen.getByText('Corrections changed. Calculate again before approving.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Calculate again' })).toBeTruthy();
+  });
+
+  it('adds a correction once when the button is clicked twice', async () => {
+    let finish = () => {};
+    const api = fakeApi({
+      addCorrection: vi.fn(() => new Promise<void>((resolve) => (finish = resolve))),
+    });
+    render(<Settlements api={api} />);
+    await screen.findByRole('option', { name: 'Partner One' });
+    type('Gym business', 'p1');
+    type('Month that was wrong', '2026-10');
+    type('Amount in AED (minus to take back)', '25');
+    type('Reason (the gym reads this)', 'Visits missed');
+
+    click('Add correction');
+    click('Add correction');
+    finish();
+
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Reason (the gym reads this)').value).toBe(''));
+    expect(api.addCorrection).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads and warns when it is not known whether a correction was saved', async () => {
+    const saved: Correction[] = [];
+    const api = fakeApi({
+      listCorrections: vi.fn(async () => [...saved]),
+      addCorrection: vi.fn(async () => {
+        saved.push(waiting);
+        throw new NoAnswer();
+      }),
+    });
+    render(<Settlements api={api} />);
+    await screen.findByRole('option', { name: 'Partner One' });
+    type('Gym business', 'p1');
+    type('Month that was wrong', '2026-10');
+    type('Amount in AED (minus to take back)', '25');
+    type('Reason (the gym reads this)', 'Visits missed');
+    click('Add correction');
+
+    await screen.findByText(noAnswerText);
+    await screen.findByRole('button', { name: 'Withdraw correction for Partner One, October 2026' });
   });
 });

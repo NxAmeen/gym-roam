@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { AdminApi, SettlementPartner, SettlementRun } from './api';
+import { NoAnswer, noAnswerText } from './api';
 import { Corrections } from './Corrections';
 import { Field } from './Field';
 import { PayoutCell } from './PayoutCell';
@@ -22,6 +23,7 @@ function lastMonth(): string {
 }
 
 function messageFor(error: unknown): string {
+  if (error instanceof NoAnswer) return noAnswerText;
   const code = (error as { message?: string })?.message;
   if (code === 'share_not_set') return 'Set the gyms’ share first.';
   if (code === 'month_not_over')
@@ -105,7 +107,8 @@ export function Settlements({ api }: { api: AdminApi }) {
     } catch (error) {
       setProblem(messageFor(error));
       const code = (error as { message?: string })?.message;
-      if (code !== 'already_paid' && code !== 'already_cancelled') return;
+      const outOfDate = code === 'already_paid' || code === 'already_cancelled';
+      if (!outOfDate && !(error instanceof NoAnswer)) return;
     }
     await load();
   };

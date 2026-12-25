@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import type { AdminApi, Correction, Partner } from './api';
+import { NoAnswer, noAnswerText } from './api';
 import { monthName } from './dates';
 import { Field } from './Field';
 import { Ltr } from './Ltr';
 import { signedAed } from './money';
 
 function messageFor(error: unknown): string {
+  if (error instanceof NoAnswer) return noAnswerText;
   const code = (error as { message?: string })?.message;
   if (code === 'month_not_approved') return 'Choose a month that is already approved.';
   if (code === 'invalid_amount')
@@ -121,18 +123,27 @@ export function Corrections({
     void load();
   }, [load, refresh]);
 
+  // A second click while the first is still being saved would add it twice.
+  const busy = useRef(false);
+
   // What was typed is kept when the database refuses it.
   const act = async (action: () => Promise<void>) => {
+    if (busy.current) return false;
+    busy.current = true;
     setProblem('');
     try {
       await action();
+      await load();
+      onChange();
+      return true;
     } catch (error) {
       setProblem(messageFor(error));
+      // Shows whether it was saved after all.
+      if (error instanceof NoAnswer) await load();
       return false;
+    } finally {
+      busy.current = false;
     }
-    await load();
-    onChange();
-    return true;
   };
 
   const add = async (event: FormEvent) => {

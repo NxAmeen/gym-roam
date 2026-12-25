@@ -15,6 +15,7 @@ function fakeApi(step: SecondStep, overrides: Partial<AdminApi> = {}): AdminApi 
     hasSession: vi.fn(async () => true),
     signIn: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
+    onSignedOut: vi.fn(() => () => {}),
     secondStep: vi.fn(async (): Promise<SecondStep> => (passed ? { needed: 'none' } : step)),
     startSetup: vi.fn(async () => setup),
     verifyCode: vi.fn(async () => {

@@ -72,15 +72,37 @@ export function Owner({ api }: { api: AdminApi }) {
     [api],
   );
 
-  useEffect(() => {
-    api
-      .ownerLocations()
-      .then(setBranches)
-      .catch(() => setLoadFailed(true));
-    void show(uaeDay(29), uaeDay(0));
-  }, [api, show]);
+  const loadBranches = useCallback(
+    () =>
+      api
+        .ownerLocations()
+        .then((loaded) => {
+          setBranches(loaded);
+          setLoadFailed(false);
+        })
+        .catch(() => setLoadFailed(true)),
+    [api],
+  );
 
-  if (loadFailed) return <p role="alert">Could not load your branches.</p>;
+  useEffect(() => {
+    void loadBranches();
+    void show(uaeDay(29), uaeDay(0));
+  }, [loadBranches, show]);
+
+  if (loadFailed) {
+    const again = () => {
+      void loadBranches();
+      void show(from, to);
+    };
+    return (
+      <>
+        <p role="alert">Could not load your branches.</p>
+        <button type="button" onClick={again}>
+          Try again
+        </button>
+      </>
+    );
+  }
   if (!branches) return <p>Loading…</p>;
 
   const nameOf = (id: string) => branches.find((branch) => branch.id === id)?.name ?? '';

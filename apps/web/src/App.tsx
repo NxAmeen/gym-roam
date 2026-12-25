@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import type {
   AdminApi,
@@ -9,6 +9,7 @@ import type {
   Partner,
   SecondStep,
 } from './api';
+import { NoAnswer, noAnswerText } from './api';
 import { Field } from './Field';
 import { Billing, isStuck } from './Billing';
 import { Flagged } from './Flagged';
@@ -30,7 +31,7 @@ const emirates = [
   'Fujairah',
 ];
 
-type Access = 'loading' | 'signedOut' | 'none' | 'secondStep' | 'admin' | 'owner';
+type Access = 'loading' | 'failed' | 'signedOut' | 'none' | 'secondStep' | 'admin' | 'owner';
 
 export function App({ api }: { api: AdminApi }) {
   const [access, setAccess] = useState<Access>('loading');
@@ -48,7 +49,8 @@ export function App({ api }: { api: AdminApi }) {
       setStep(second);
       setAccess('secondStep');
     } catch {
-      setAccess('signedOut');
+      // Still signed in, but the server did not answer.
+      setAccess('failed');
     }
   }, [api]);
 
@@ -56,13 +58,33 @@ export function App({ api }: { api: AdminApi }) {
     void check();
   }, [check]);
 
+  // The sign-in can end by itself, for example after a password change.
+  useEffect(() => api.onSignedOut(() => setAccess('signedOut')), [api]);
+
   const signOut = async () => {
-    await api.signOut();
-    setAccess('signedOut');
+    try {
+      await api.signOut();
+    } finally {
+      setAccess('signedOut');
+    }
   };
 
   if (access === 'loading') return <p>Loading…</p>;
   if (access === 'signedOut') return <SignIn api={api} onSignedIn={check} />;
+  if (access === 'failed') {
+    return (
+      <main>
+        <h1>Gym dashboard</h1>
+        <p role="alert">Could not open the dashboard. Check your connection.</p>
+        <button type="button" onClick={check}>
+          Try again
+        </button>
+        <button type="button" onClick={signOut}>
+          Sign out
+        </button>
+      </main>
+    );
+  }
 
   return (
     <div className="shell">
@@ -106,7 +128,7 @@ export function App({ api }: { api: AdminApi }) {
   );
 }
 
-const roleNames: Record<Exclude<Access, 'loading' | 'signedOut'>, string> = {
+const roleNames: Record<Exclude<Access, 'loading' | 'failed' | 'signedOut'>, string> = {
   admin: 'Administrator',
   owner: 'Gym owner',
   secondStep: 'Signing in',
@@ -196,20 +218,24 @@ function AdminMenu({
   );
 }
 
+/** The server could not be reached, so nothing was wrong with what was typed. */
+const isOffline = (error: unknown) =>
+  (error as { name?: string })?.name === 'AuthRetryableFetchError';
+
 function SignIn({ api, onSignedIn }: { api: AdminApi; onSignedIn: () => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'offline' | 'refused'>();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setFailed(false);
+    setFailed(undefined);
     try {
       await api.signIn(email.trim(), password);
       await onSignedIn();
-    } catch {
+    } catch (error) {
       // Keep the message generic. Do not reveal whether the email exists.
-      setFailed(true);
+      setFailed(isOffline(error) ? 'offline' : 'refused');
     }
   };
 
@@ -219,7 +245,13 @@ function SignIn({ api, onSignedIn }: { api: AdminApi; onSignedIn: () => Promise<
       <form onSubmit={submit}>
         <Field label="Email" type="email" value={email} onChange={setEmail} required />
         <Field label="Password" type="password" value={password} onChange={setPassword} required />
-        {failed && <p role="alert">Sign-in failed. Check your email and password.</p>}
+        {failed && (
+          <p role="alert">
+            {failed === 'offline'
+              ? 'No connection. Try again.'
+              : 'Sign-in failed. Check your email and password.'}
+          </p>
+        )}
         <button type="submit">Sign in</button>
       </form>
     </main>
@@ -227,6 +259,7 @@ function SignIn({ api, onSignedIn }: { api: AdminApi; onSignedIn: () => Promise<
 }
 
 function messageFor(error: unknown): string {
+  if (error instanceof NoAnswer) return noAnswerText;
   const code = (error as { message?: string })?.message;
   if (code === 'details_required') {
     return 'Add a licence number, a contact name, and an email or phone first.';
@@ -324,8 +357,13 @@ function Gyms({ api }: { api: AdminApi }) {
     void load();
   }, [load]);
 
+  // A second click while the first is still being saved would save it twice.
+  const busy = useRef(false);
+
   // Every change reloads, so the page shows what the database actually holds.
   const run: Run = async (action) => {
+    if (busy.current) return false;
+    busy.current = true;
     setProblem('');
     try {
       await action();
@@ -333,11 +371,24 @@ function Gyms({ api }: { api: AdminApi }) {
       return true;
     } catch (error) {
       setProblem(messageFor(error));
+      // Shows whether it was saved after all.
+      if (error instanceof NoAnswer) await load();
       return false;
+    } finally {
+      busy.current = false;
     }
   };
 
-  if (loadFailed) return <p role="alert">Could not load the gyms.</p>;
+  if (loadFailed) {
+    return (
+      <>
+        <p role="alert">Could not load the gyms.</p>
+        <button type="button" onClick={load}>
+          Try again
+        </button>
+      </>
+    );
+  }
   if (!data) return <p>Loading…</p>;
 
   const addBusiness = async (event: FormEvent) => {

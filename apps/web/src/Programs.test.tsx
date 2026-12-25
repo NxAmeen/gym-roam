@@ -50,6 +50,7 @@ const waiting: Program = {
 function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
   return {
     hasSession: vi.fn(async () => true),
+    onSignedOut: vi.fn(() => () => {}),
     secondStep: vi.fn(async () => ({ needed: 'none' as const })),
     isAdmin: vi.fn(async () => true),
     isOwner: vi.fn(async () => false),

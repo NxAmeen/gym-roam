@@ -244,6 +244,8 @@ export interface AdminApi {
   hasSession(): Promise<boolean>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Calls back when the sign-in ends, also by itself. Returns how to stop. */
+  onSignedOut(callback: () => void): () => void;
   secondStep(): Promise<SecondStep>;
   startSetup(): Promise<Setup>;
   verifyCode(factorId: string, code: string): Promise<void>;
@@ -304,6 +306,15 @@ export interface AdminApi {
   cancelPayout(payoutId: string, reason: string): Promise<void>;
 }
 
+/**
+ * The server gave no answer: the connection dropped, or something on the way
+ * failed. A change may have been saved all the same.
+ */
+export class NoAnswer extends Error {}
+
+export const noAnswerText =
+  'No answer from the server. It may have been saved, so check before you try again.';
+
 // Adding and editing a workout send the same values.
 const workoutArgs = (workout: NewWorkout) => ({
   p_title: workout.title,
@@ -325,9 +336,29 @@ const programArgs = (program: NewProgram) => ({
 // The database checks admin rights on every call. The page is not trusted.
 export function supabaseApi(client: SupabaseClient): AdminApi {
   async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-    const { data, error } = await client.rpc(name, args);
+    const { data, error, status } = await client.rpc(name, args);
+    if (error && (status === 0 || status >= 502)) throw new NoAnswer();
     if (error) throw error;
     return data as T;
+  }
+
+  /**
+   * Every row of a list. The server cuts a long answer without an error
+   * (`max_rows`, 1000), so the rows are counted and the rest fetched.
+   */
+  async function list<T extends unknown[]>(
+    name: string,
+    args?: Record<string, unknown>,
+  ): Promise<T> {
+    const rows: unknown[] = [];
+    for (;;) {
+      const { data, error, count } = await client
+        .rpc(name, args, { count: 'exact' })
+        .range(rows.length, rows.length + 999);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length === 0 || rows.length >= (count ?? 0)) return rows as T;
+    }
   }
 
   type Row = Record<string, string | null>;
@@ -342,7 +373,15 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       if (error) throw error;
     },
     async signOut() {
-      await client.auth.signOut();
+      const { error } = await client.auth.signOut();
+      // Without a connection the sign-in would stay in this tab. Remove it here.
+      if (error) await client.auth.signOut({ scope: 'local' });
+    },
+    onSignedOut(callback) {
+      const { data } = client.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') callback();
+      });
+      return () => data.subscription.unsubscribe();
     },
     // The database refuses dashboard actions until this level is reached.
     async secondStep() {
@@ -379,7 +418,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     isAdmin: () => call<boolean>('am_i_admin'),
     async listPartners() {
-      const rows = await call<Row[]>('admin_list_partners');
+      const rows = await list<Row[]>('admin_list_partners');
       return rows.map((row) => ({
         id: row.id!,
         legalName: row.legal_name!,
@@ -391,7 +430,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async listLocations() {
-      const rows = await call<Row[]>('admin_list_locations');
+      const rows = await list<Row[]>('admin_list_locations');
       return rows.map((row) => ({
         id: row.id!,
         partnerId: row.partner_id!,
@@ -429,7 +468,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
     },
     isOwner: () => call<boolean>('am_i_owner'),
     async ownerLocations() {
-      const rows = await call<Row[]>('owner_list_locations');
+      const rows = await list<Row[]>('owner_list_locations');
       return rows.map((row) => ({
         id: row.id!,
         partnerName: row.partner_name!,
@@ -440,7 +479,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async visitCounts(from, to) {
-      const rows = await call<{ gym_location_id: string; day: string; visits: number }[]>(
+      const rows = await list<{ gym_location_id: string; day: string; visits: number }[]>(
         'owner_visit_counts',
         { p_from: from, p_to: to },
       );
@@ -451,14 +490,14 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async visitTimes(locationId, day) {
-      const rows = await call<{ checked_in_at: string }[]>('owner_visit_times', {
+      const rows = await list<{ checked_in_at: string }[]>('owner_visit_times', {
         p_location: locationId,
         p_day: day,
       });
       return rows.map((row) => row.checked_in_at);
     },
     async ownerStatements() {
-      const rows = await call<
+      const rows = await list<
         {
           month: string;
           gym_share_percent: number;
@@ -484,7 +523,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async ownerCorrections() {
-      const rows = await call<
+      const rows = await list<
         {
           month: string;
           gym_share_percent: number;
@@ -508,7 +547,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async listCorrections() {
-      const rows = await call<
+      const rows = await list<
         {
           id: string;
           partner_id: string;
@@ -545,7 +584,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       await call('admin_withdraw_correction', { p_correction: correctionId, p_reason: reason });
     },
     async listOwners() {
-      const rows = await call<Row[]>('admin_list_owners');
+      const rows = await list<Row[]>('admin_list_owners');
       return rows.map((row) => ({
         partnerId: row.partner_id!,
         userId: row.user_id!,
@@ -559,7 +598,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       await call('admin_remove_owner', { p_partner: partnerId, p_user: userId });
     },
     async listStaff() {
-      const rows = await call<Row[]>('admin_list_staff');
+      const rows = await list<Row[]>('admin_list_staff');
       return rows.map((row) => ({
         locationId: row.gym_location_id!,
         userId: row.user_id!,
@@ -573,7 +612,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       await call('admin_remove_staff', { p_location: locationId, p_user: userId });
     },
     async listFlaggedVisits() {
-      const rows = await call<Row[]>('admin_list_offline_rejections');
+      const rows = await list<Row[]>('admin_list_offline_rejections');
       return rows.map((row) => ({
         id: row.id!,
         partnerName: row.partner_name!,
@@ -584,7 +623,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async listRecordReports() {
-      const rows = await call<Row[]>('admin_list_record_reports');
+      const rows = await list<Row[]>('admin_list_record_reports');
       return rows.map((row) => ({
         id: row.id!,
         kind: row.kind as RecordReport['kind'],
@@ -610,7 +649,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       });
     },
     async listBillingStops() {
-      const rows = await call<Row[]>('admin_list_billing_stops');
+      const rows = await list<Row[]>('admin_list_billing_stops');
       return rows.map((row) => ({
         subscriptionId: row.stripe_subscription_id!,
         queuedAt: row.queued_at!,
@@ -620,11 +659,11 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       }));
     },
     async listPaymentEvents() {
-      const rows = await call<Row[]>('admin_list_payment_events');
+      const rows = await list<Row[]>('admin_list_payment_events');
       return rows.map((row) => ({ id: row.id!, type: row.type!, receivedAt: row.received_at! }));
     },
     async listWorkouts() {
-      const rows = await call<(Omit<Workout, 'durationMin'> & { duration_min: number })[]>(
+      const rows = await list<(Omit<Workout, 'durationMin'> & { duration_min: number })[]>(
         'admin_list_workouts',
       );
       return rows.map(({ duration_min, ...row }) => ({ ...row, durationMin: duration_min }));
@@ -639,7 +678,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       await call('admin_set_workout_status', { p_workout: workoutId, p_status: status });
     },
     async listPrograms() {
-      const rows = await call<
+      const rows = await list<
         (Omit<Program, 'workouts' | 'waitingOn'> & {
           workouts: { week: number; position: number; workout_id: string; title: string; status: Workout['status'] }[];
           waiting_on: string[];
@@ -696,7 +735,7 @@ export function supabaseApi(client: SupabaseClient): AdminApi {
       };
     },
     async settlementPartners(runId) {
-      const rows = await call<
+      const rows = await list<
         {
           partner_id: string;
           legal_name: string;
