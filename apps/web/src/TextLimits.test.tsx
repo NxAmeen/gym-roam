@@ -29,6 +29,7 @@ const marina: Location = {
 function fakeApi(): AdminApi {
   return {
     hasSession: vi.fn(async () => true),
+    onSignedOut: vi.fn(() => () => {}),
     secondStep: vi.fn(async () => ({ needed: 'none' as const })),
     isAdmin: vi.fn(async () => true),
     listPartners: vi.fn(async () => [partner]),

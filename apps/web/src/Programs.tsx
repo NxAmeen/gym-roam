@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import type { AdminApi, Program, Workout } from './api';
+import { NoAnswer, noAnswerText } from './api';
 import { Field } from './Field';
 
 // Limits the database also checks.
@@ -17,6 +18,7 @@ const emptyForm = {
 };
 
 function messageFor(error: unknown): string {
+  if (error instanceof NoAnswer) return noAnswerText;
   const code = (error as { message?: string })?.message;
   if (code === 'name_required') return 'Add a title.';
   if (code === 'weeks_required') {
@@ -61,7 +63,11 @@ export function Programs({ api }: { api: AdminApi }) {
   }, [load]);
 
   // Every change reloads, so the page shows what the database actually holds.
+  // A second click while the first is still being saved would save it twice.
+  const busy = useRef(false);
   const run = async (action: () => Promise<void>) => {
+    if (busy.current) return false;
+    busy.current = true;
     setProblem('');
     try {
       await action();
@@ -69,11 +75,24 @@ export function Programs({ api }: { api: AdminApi }) {
       return true;
     } catch (error) {
       setProblem(messageFor(error));
+      // Shows whether it was saved after all.
+      if (error instanceof NoAnswer) await load();
       return false;
+    } finally {
+      busy.current = false;
     }
   };
 
-  if (loadFailed) return <p role="alert">Could not load the programs.</p>;
+  if (loadFailed) {
+    return (
+      <>
+        <p role="alert">Could not load the programs.</p>
+        <button type="button" onClick={load}>
+          Try again
+        </button>
+      </>
+    );
+  }
   if (!programs || !workouts) return <p>Loading…</p>;
 
   const choose = (week: number, place: number) => (id: string) =>

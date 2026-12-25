@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminApi, Location, Partner } from './api';
@@ -30,6 +30,7 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     hasSession: vi.fn(async () => true),
     signIn: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
+    onSignedOut: vi.fn(() => () => {}),
     secondStep: vi.fn(async () => ({ needed: 'none' as const })),
     startSetup: vi.fn(async () => ({ factorId: 'f', qrCode: '', secret: '' })),
     verifyCode: vi.fn(async () => {}),
@@ -123,6 +124,41 @@ describe('signing in', () => {
     expect(api.listPartners).not.toHaveBeenCalled();
     click('Sign out');
     expect(api.signOut).toHaveBeenCalled();
+  });
+
+  it('returns to the sign-in form when the sign-in ends by itself', async () => {
+    let end = () => {};
+    const api = fakeApi({
+      onSignedOut: vi.fn((callback: () => void) => {
+        end = callback;
+        return () => {};
+      }),
+    });
+    render(<App api={api} />);
+    await business();
+
+    act(() => end());
+
+    await screen.findByRole('button', { name: 'Sign in' });
+    expect(screen.queryByText('Test Fitness')).toBeNull();
+  });
+
+  it('offers to try again when the server does not answer, and can still sign out', async () => {
+    let up = false;
+    const api = fakeApi({
+      isAdmin: vi.fn(async () => {
+        if (!up) throw new Error('no connection');
+        return true;
+      }),
+    });
+    render(<App api={api} />);
+
+    await screen.findByText('Could not open the dashboard. Check your connection.');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    up = true;
+    click('Try again');
+
+    await business();
   });
 });
 
@@ -271,5 +307,53 @@ describe('flagged visits count', () => {
     await screen.findByRole('region', { name: 'Your branches' });
 
     expect(api.listFlaggedVisits).not.toHaveBeenCalled();
+  });
+
+  it('adds a business once when the button is clicked twice', async () => {
+    const api = fakeApi();
+    render(<App api={api} />);
+    await business();
+    type('Business name', 'New Gym');
+
+    click('Add business');
+    click('Add business');
+
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe(''),
+    );
+    expect(api.addPartner).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to try again when the gyms cannot load', async () => {
+    let up = false;
+    const api = fakeApi({
+      listPartners: vi.fn(async () => {
+        if (!up) throw new Error('down');
+        return [partner];
+      }),
+    });
+    render(<App api={api} />);
+    await screen.findByText('Could not load the gyms.');
+
+    up = true;
+    click('Try again');
+
+    await business();
+  });
+
+  it('says when there is no connection, not that the password is wrong', async () => {
+    const api = fakeApi({
+      hasSession: vi.fn(async () => false),
+      signIn: vi.fn(async () => {
+        throw Object.assign(new Error('fetch failed'), { name: 'AuthRetryableFetchError' });
+      }),
+    });
+    render(<App api={api} />);
+    await screen.findByRole('button', { name: 'Sign in' });
+    type('Email', 'a@example.test');
+    type('Password', 'right-password');
+    click('Sign in');
+
+    await screen.findByText('No connection. Try again.');
   });
 });
