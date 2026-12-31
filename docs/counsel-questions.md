@@ -19,7 +19,7 @@ wrong, tell us: the file named is the source.
   of the subscription money, split by each member's visits
   ([ADR-006](adr/006-payout-model.md)). Transfers to gyms are made at the bank.
 - **Data.** Member profile, membership periods, gym visits and workout history,
-  held in a managed database service (Supabase). The test project is in Tokyo;
+  held in a managed database service (Supabase). The test project is in Mumbai;
   the final region is not chosen (see 1.1).
 - **Status.** In build. No real member data exists. Payments run in Stripe's
   test mode only. The business is not yet licensed and has no bank account.
@@ -30,11 +30,10 @@ The law we know applies is the Personal Data Protection Law (Federal Decree-Law
 No. 45 of 2021). We have not confirmed which of its rules bind us.
 
 **1.1 Must member data stay in the UAE?**
-- *Now:* the database service offers no UAE region. The only hosted project,
-  `gymroam-uae`, was created in Tokyo (checked on 2026-12-18). It holds no real
-  member data. Mumbai is the closest region to the UAE, and we would move to it
-  if counsel allows data outside the UAE. Moving means a new project and
-  running the migrations again.
+- *Now:* the database service offers no UAE region. Our hosted project is in
+  Mumbai, the closest region to the UAE (created on 2026-12-30). It holds no
+  real member data. If counsel says the data must stay in the UAE, we need a
+  different hosting provider or setup.
 - *Answer changes:* the hosting region, and possibly the hosting provider.
   This must be settled before any real member data is stored.
 
