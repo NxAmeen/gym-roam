@@ -11,3 +11,4 @@ One gym membership for any participating gym in the UAE. "Gym Roam" is a working
 - [Adding a gym](docs/runbooks/gym-onboarding.md)
 - [Monthly payouts and disputes](docs/runbooks/payouts.md)
 - [When something goes wrong](docs/runbooks/incidents.md)
+- [Setting up an online project](docs/runbooks/online-project.md)
